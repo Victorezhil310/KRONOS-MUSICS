@@ -7,7 +7,10 @@ import {
 } from "./studio-engine.js";
 import {
   CENTER_ANIMATIONS,
+  EXPORT_QUALITIES,
   KronosVisualizer,
+  TEXT_BEAT_MODES,
+  TEXT_STYLES,
   VISUALIZER_ANIMATIONS,
 } from "./visualizer.js";
 
@@ -624,18 +627,25 @@ function initVisualizer() {
   visualizer = new KronosVisualizer(canvas, audioEl);
   visualizer.start();
 
-  // Populate 18 Main + 12 Center animations
+  // Populate 50 .VIZ designs grouped by category
   const animSel = $("#vizAnimSelect");
   animSel.innerHTML = "";
-  for (const a of VISUALIZER_ANIMATIONS) {
-    const opt = document.createElement("option");
-    opt.value = a.id;
-    opt.textContent = a.name;
-    animSel.appendChild(opt);
+  const cats = [...new Set(VISUALIZER_ANIMATIONS.map((a) => a.cat))];
+  for (const cat of cats) {
+    const og = document.createElement("optgroup");
+    og.label = cat;
+    for (const a of VISUALIZER_ANIMATIONS.filter((x) => x.cat === cat)) {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      opt.textContent = a.name;
+      og.appendChild(opt);
+    }
+    animSel.appendChild(og);
   }
   animSel.value = visualizer.animId;
   animSel.addEventListener("change", () => { visualizer.animId = animSel.value; });
 
+  // Populate 20 Center Beat Animations
   const cAnimSel = $("#vizCenterAnimSelect");
   cAnimSel.innerHTML = "";
   for (const a of CENTER_ANIMATIONS) {
@@ -646,6 +656,123 @@ function initVisualizer() {
   }
   cAnimSel.value = visualizer.centerAnimId;
   cAnimSel.addEventListener("change", () => { visualizer.centerAnimId = cAnimSel.value; });
+
+  // Export Quality dropdown (4K 60fps default!)
+  const qSel = $("#vizQualitySelect");
+  qSel.innerHTML = "";
+  for (const q of EXPORT_QUALITIES) {
+    const opt = document.createElement("option");
+    opt.value = q.id;
+    opt.textContent = q.label;
+    qSel.appendChild(opt);
+  }
+  qSel.value = visualizer.exportQualityId;
+  const syncRecBtnText = () => {
+    const q = EXPORT_QUALITIES.find((x) => x.id === visualizer.exportQualityId) || EXPORT_QUALITIES[0];
+    if (!visualizer.recorder || visualizer.recorder.state !== "recording") {
+      $("#vizRecordBtn").textContent = `● Record ${q.short} Video`;
+    }
+  };
+  qSel.addEventListener("change", () => {
+    visualizer.exportQualityId = qSel.value;
+    syncRecBtnText();
+  });
+
+  // Editable Text Style & Beat Effect dropdowns
+  const tStyleSel = $("#vizTextStyleSelect");
+  tStyleSel.innerHTML = "";
+  for (const s of TEXT_STYLES) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = s.label;
+    tStyleSel.appendChild(opt);
+  }
+  tStyleSel.value = visualizer.textStyleId;
+  tStyleSel.addEventListener("change", () => { visualizer.textStyleId = tStyleSel.value; });
+
+  const tBeatSel = $("#vizTextBeatSelect");
+  tBeatSel.innerHTML = "";
+  for (const b of TEXT_BEAT_MODES) {
+    const opt = document.createElement("option");
+    opt.value = b.id;
+    opt.textContent = b.label;
+    tBeatSel.appendChild(opt);
+  }
+  tBeatSel.value = visualizer.textBeatMode;
+  tBeatSel.addEventListener("change", () => { visualizer.textBeatMode = tBeatSel.value; });
+
+  // Sync text inputs & drag coordinates
+  const titleIn = $("#vizTextTitleInput");
+  const subIn = $("#vizTextSubInput");
+  const txSlider = $("#vizTextXSlider");
+  const tySlider = $("#vizTextYSlider");
+  const tsSlider = $("#vizTextSizeSlider");
+
+  const syncTextUI = () => {
+    titleIn.value = visualizer.trackTitle;
+    subIn.value = visualizer.trackSub;
+    const xp = Math.round(visualizer.textX * 100);
+    const yp = Math.round(visualizer.textY * 100);
+    const sp = Math.round(visualizer.textSize * 100);
+    txSlider.value = String(xp); $("#vizTextXVal").textContent = `${xp}%`;
+    tySlider.value = String(yp); $("#vizTextYVal").textContent = `${yp}%`;
+    tsSlider.value = String(sp); $("#vizTextSizeVal").textContent = `${sp}%`;
+    $("#vizTextColorInput").value = visualizer.textColor;
+    $("#vizTextGlass").checked = visualizer.textGlassBg;
+    $("#vizShowTitle").checked = visualizer.showTitle;
+    tStyleSel.value = visualizer.textStyleId;
+    tBeatSel.value = visualizer.textBeatMode;
+    animSel.value = visualizer.animId;
+    cAnimSel.value = visualizer.centerAnimId;
+    qSel.value = visualizer.exportQualityId;
+    $("#vizColorInput").value = visualizer.accent;
+    $("#vizShapeSelect").value = visualizer.centerShape;
+    $("#vizCanvasWrap").dataset.ratio = visualizer.ratio;
+    $$("[data-viz-ratio]").forEach((b) => b.classList.toggle("active", b.dataset.vizRatio === visualizer.ratio));
+    syncRecBtnText();
+  };
+
+  titleIn.addEventListener("input", () => { visualizer.trackTitle = titleIn.value; });
+  subIn.addEventListener("input", () => { visualizer.trackSub = subIn.value; });
+  txSlider.addEventListener("input", () => { visualizer.textX = Number(txSlider.value) / 100; $("#vizTextXVal").textContent = `${txSlider.value}%`; });
+  tySlider.addEventListener("input", () => { visualizer.textY = Number(tySlider.value) / 100; $("#vizTextYVal").textContent = `${tySlider.value}%`; });
+  tsSlider.addEventListener("input", () => { visualizer.textSize = Number(tsSlider.value) / 100; $("#vizTextSizeVal").textContent = `${tsSlider.value}%`; });
+  $("#vizTextColorInput").addEventListener("input", (ev) => { visualizer.textColor = ev.target.value; });
+  $("#vizTextGlass").addEventListener("change", (ev) => { visualizer.textGlassBg = ev.target.checked; });
+  $("#vizCenterResetBtn").addEventListener("click", () => {
+    visualizer.textX = 0.50;
+    visualizer.textY = visualizer.ratio === "9:16" ? 0.78 : 0.80;
+    visualizer.textSize = 1.0;
+    syncTextUI();
+  });
+  visualizer.onTextMoved = (nx, ny) => {
+    const xp = Math.round(nx * 100);
+    const yp = Math.round(ny * 100);
+    txSlider.value = String(xp); $("#vizTextXVal").textContent = `${xp}%`;
+    tySlider.value = String(yp); $("#vizTextYVal").textContent = `${yp}%`;
+  };
+  visualizer.onAnimChanged = (aId, cId) => {
+    animSel.value = aId;
+    cAnimSel.value = cId;
+  };
+
+  // .viz preset Save / Load
+  $("#vizSaveVizBtn").addEventListener("click", () => {
+    visualizer.exportVizPreset();
+    showToast("Saved portable .viz preset file!");
+  });
+  $("#vizLoadVizInput").addEventListener("change", async (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    try {
+      await visualizer.importVizPreset(f);
+      syncTextUI();
+      showToast(`Loaded .viz preset '${f.name}'!`);
+    } catch (err) {
+      showToast(`Invalid .viz file: ${err.message}`, "err");
+    }
+    ev.target.value = "";
+  });
 
   // 9:16 vs 16:9 ratio buttons
   $$("[data-viz-ratio]").forEach((btn) => {
@@ -696,6 +823,7 @@ function initVisualizer() {
     audioEl.load();
     visualizer.trackTitle = file.name.replace(/\.[^.]+$/, "").slice(0, 32).toUpperCase();
     visualizer.trackSub = "LOCAL AUDIO · BEAT SYNCED";
+    syncTextUI();
     $("#vizAudioLabel").textContent = file.name.slice(0, 26);
     visualizer.connectAudio();
     audioEl.play().catch(() => showToast("Tap Play to start audio.", "err"));
@@ -731,18 +859,14 @@ function initVisualizer() {
     const el = document.getElementById(id);
     if (!el) continue;
     el.addEventListener("input", () => {
-      const label = fn(Number(el.value));
-      document.getElementById(vid).textContent = label;
+      document.getElementById(vid).textContent = fn(Number(el.value));
     });
   }
 
   $("#vizPlayBtn").addEventListener("click", () => {
     visualizer.connectAudio();
     if (!audioEl.src) {
-      if (state.tracks.length) {
-        playTrack(state.tracks[0]);
-        return;
-      }
+      if (state.tracks.length) { playTrack(state.tracks[0]); return; }
       showToast("Load an audio file or generate a track first.", "err");
       return;
     }
@@ -757,7 +881,7 @@ function initVisualizer() {
     const cNextIdx = (CENTER_ANIMATIONS.findIndex((a) => a.id === visualizer.centerAnimId) + 1) % CENTER_ANIMATIONS.length;
     visualizer.centerAnimId = CENTER_ANIMATIONS[cNextIdx].id;
     cAnimSel.value = visualizer.centerAnimId;
-    showToast(`Animation: ${VISUALIZER_ANIMATIONS[nextIdx].name}`);
+    showToast(`Design: ${VISUALIZER_ANIMATIONS[nextIdx].name}`);
   });
 
   $("#vizClearImgsBtn").addEventListener("click", () => {
@@ -769,26 +893,48 @@ function initVisualizer() {
     $("#vizCenterInput").value = "";
   });
 
-  visualizer.onRecordState = (recording) => {
+  // Record + Persistent Download Button RIGHT BELOW Record!
+  const dlBtn = $("#vizDownloadBtn");
+  const metaEl = $("#vizExportMeta");
+  visualizer.onRecordState = (recording, meta, elapsed) => {
     const btn = $("#vizRecordBtn");
     btn.classList.toggle("recording", recording);
-    btn.textContent = recording ? "■ Stop & Save Video" : "● Record Video (WebM)";
+    if (recording) {
+      btn.textContent = `■ Stop Recording (${fmtTime(elapsed)} · ${meta.resolution})`;
+      metaEl.textContent = `Recording live at ${meta.resolution} · ${meta.fps}fps…`;
+    } else {
+      syncRecBtnText();
+      if (meta?.sizeBytes) {
+        dlBtn.disabled = false;
+        dlBtn.textContent = `⬇ Download ${meta.ext} (${meta.resolution} · ${fmtSize(meta.sizeBytes)})`;
+        metaEl.textContent = `Ready! ${meta.resolution} · ${meta.fps}fps · ${meta.durationSec}s (${fmtSize(meta.sizeBytes)}). Auto-downloaded — click above to save again.`;
+      }
+    }
   };
+
   $("#vizRecordBtn").addEventListener("click", () => {
     try {
       if (visualizer.recorder && visualizer.recorder.state === "recording") {
         visualizer.stopRecording();
-        showToast("Video saved as WebM download!");
+        showToast("Video saved & auto-downloading!");
       } else {
         visualizer.startRecording();
         if (!audioEl.src && state.tracks.length) playTrack(state.tracks[0]);
         else if (audioEl.src && audioEl.paused) audioEl.play().catch(() => {});
-        showToast("Recording live video… click Stop & Save when done.");
+        showToast("Recording started! Click Stop when finished.");
       }
     } catch (err) {
       showToast(err.message, "err");
     }
   });
+
+  dlBtn.addEventListener("click", () => {
+    if (!visualizer.downloadLastVideo()) {
+      showToast("Record a video first before downloading.", "err");
+    }
+  });
+
+  syncTextUI();
 }
 
 function playTrack(track, seekRatio = null) {

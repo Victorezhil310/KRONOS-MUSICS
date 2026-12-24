@@ -1823,6 +1823,135 @@ input[type="range"]:focus-visible {
   flex-wrap: wrap;
 }
 
+.drag-tip {
+  margin: -0.25rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.viz-export-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+}
+
+.viz-rec-btn {
+  width: 100%;
+  min-height: 46px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff;
+  font: 700 0.86rem/1 var(--font-display);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.viz-rec-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.viz-rec-btn.recording {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0b0f19;
+}
+
+.viz-dl-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.18);
+  color: #d1fae5;
+  font: 700 0.86rem/1 var(--font-display);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.viz-dl-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.34);
+}
+
+.viz-dl-btn:disabled {
+  opacity: 0.45;
+  border-color: var(--border);
+  background: var(--bg-2);
+  color: var(--text-2);
+  cursor: not-allowed;
+}
+
+.viz-export-meta {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.viz-file-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.viz-file-row > * {
+  justify-content: center;
+  min-height: 36px;
+}
+
+.viz-text-box {
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: rgba(19, 25, 38, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.viz-text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.84rem;
+  color: var(--text-0);
+  flex-wrap: wrap;
+}
+
+.viz-input {
+  min-height: 40px;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-2);
+  color: var(--text-0);
+  font: 500 0.84rem/1.2 var(--font-sans);
+}
+
+.viz-input:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.mt-sm {
+  margin-top: 0.65rem;
+}
+
+.viz-toggles-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
 #vizRecordBtn.recording {
   border-color: rgba(239, 68, 68, 0.75);
   background: rgba(239, 68, 68, 0.25);
