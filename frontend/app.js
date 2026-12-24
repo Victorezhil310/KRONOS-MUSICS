@@ -1,7 +1,17 @@
-/* KRONOS SOUND — Studio Client Logic */
+/* KRONOS SOUND — Studio Client Logic (Python FastAPI + Seamless Vercel Browser Fallback) */
+import {
+  generateOriginalInBrowser,
+  generateRemixInBrowser,
+  getBrowserConfig,
+  getBrowserSoundLibrary,
+} from "./studio-engine.js";
+
+const API_BASE_KEY = "kronos_api_base";
 
 const state = {
   config: null,
+  runtimeMode: "python_api", // "python_api" | "browser_dsp"
+  apiBase: (localStorage.getItem(API_BASE_KEY) || "").replace(/\/+$/, ""),
   mode: "original", // "original" | "remix"
   presetId: "original_signature",
   durationSeconds: 120,
@@ -18,6 +28,10 @@ const state = {
   lastTrackIdsKey: "",
   lastCopyAnnouncement: "",
 };
+
+function apiUrl(path) {
+  return state.apiBase ? `${state.apiBase}${path}` : path;
+}
 
 const audioEl = document.getElementById("globalAudio");
 const $ = (sel) => document.querySelector(sel);
@@ -240,6 +254,18 @@ function renderSystemBanner(sys) {
   const label = $("#statusLabel");
   const banner = $("#engineBanner");
 
+  if (state.runtimeMode === "browser_dsp") {
+    dot.className = "status-dot ok";
+    label.textContent = "Vercel Live Studio · Browser Audio";
+    banner.hidden = false;
+    $("#engineBannerTitle").textContent = "Live Browser Audio Mode (Vercel Deployment)";
+    $("#engineBannerBody").textContent =
+      "Running 100% real Web Audio API synthesis, continuous heavy-bass/distortion remixing, 24-bit WAV export & English caption generation directly in your browser (zero upload size limit). Open 'Inspect Status' to optionally connect a remote Python FastAPI backend for FFmpeg 320k MP3.";
+    $("#originalEngineNote").textContent =
+      "Runs live in your browser via Web Audio API OfflineAudioContext (full 60–300s 8-section tracks + 24-bit WAV export, NOT neural AI weights).";
+    return;
+  }
+
   if (ai.available) {
     dot.className = "status-dot ok";
     label.textContent = "AI Model + Mastering Ready";
@@ -311,8 +337,13 @@ function renderTracks() {
   const filtered = state.tracks.filter((t) => state.filter === "all" || t.mode === state.filter);
   $("#trackCount").textContent = String(state.tracks.length);
   const hasTracks = state.tracks.length > 0;
-  $("#downloadAllMp3").hidden = !hasTracks;
-  $("#downloadAllWav").hidden = !hasTracks;
+  const isBrowser = state.runtimeMode === "browser_dsp";
+  $("#downloadAllMp3").hidden = !hasTracks || isBrowser;
+  $("#downloadAllWav").hidden = !hasTracks || isBrowser;
+  if (!isBrowser) {
+    $("#downloadAllMp3").href = apiUrl("/api/tracks/download-all?fmt=mp3");
+    $("#downloadAllWav").href = apiUrl("/api/tracks/download-all?fmt=wav");
+  }
   $("#libraryEmpty").hidden = filtered.length > 0;
 
   const list = $("#trackList");
@@ -348,8 +379,8 @@ function renderTracks() {
           </div>
         </div>
         <div class="track-actions">
-          <a class="btn-dl" href="${t.download_mp3_url}" download>MP3 ${fmtSize(t.mp3_size_bytes)}</a>
-          <a class="btn-dl" href="${t.download_wav_url}" download>WAV ${fmtSize(t.wav_size_bytes)}</a>
+          ${t.download_mp3_url ? `<a class="btn-dl" href="${t.is_browser_blob ? t.download_mp3_url : apiUrl(t.download_mp3_url)}" download>MP3 ${fmtSize(t.mp3_size_bytes)}</a>` : ""}
+          <a class="btn-dl" href="${t.is_browser_blob ? t.download_wav_url : apiUrl(t.download_wav_url)}" download="${escapeHtml(t.title.replace(/[^A-Za-z0-9_-]+/g, "_"))}_${Math.round(t.duration_seconds)}s.wav">WAV ${fmtSize(t.wav_size_bytes)}</a>
           <button type="button" class="btn-secondary" data-toggle-cap="${t.id}">${capOpen ? "Hide Captions" : "Captions"}</button>
           <button type="button" class="btn-danger-sm" data-delete="${t.id}">Delete</button>
         </div>
@@ -436,7 +467,7 @@ function renderTracks() {
 function playTrack(track, seekRatio = null) {
   if (state.playingTrackId !== track.id) {
     state.playingTrackId = track.id;
-    audioEl.src = track.stream_url;
+    audioEl.src = track.is_browser_blob ? track.stream_url : apiUrl(track.stream_url);
     audioEl.load();
   }
   const applySeekAndPlay = () => {
@@ -479,10 +510,15 @@ audioEl.addEventListener("ended", () => {
 });
 
 async function deleteTrack(id, title) {
-  const res = await fetch(`/api/tracks/${id}`, { method: "DELETE" });
-  if (!res.ok) {
-    showToast("Failed to delete track.", "err");
-    return;
+  const existing = state.tracks.find((t) => t.id === id);
+  if (state.runtimeMode === "python_api" && !existing?.is_browser_blob) {
+    const res = await fetch(apiUrl(`/api/tracks/${id}`), { method: "DELETE" });
+    if (!res.ok) {
+      showToast("Failed to delete track.", "err");
+      return;
+    }
+  } else if (existing?.is_browser_blob && existing.stream_url) {
+    try { URL.revokeObjectURL(existing.stream_url); } catch {}
   }
   if (state.playingTrackId === id) {
     audioEl.pause();
@@ -496,7 +532,11 @@ async function deleteTrack(id, title) {
 }
 
 async function fetchTracks() {
-  const res = await fetch("/api/tracks");
+  if (state.runtimeMode === "browser_dsp") {
+    renderTracks();
+    return;
+  }
+  const res = await fetch(apiUrl("/api/tracks"));
   if (!res.ok) return;
   const data = await res.json();
   state.tracks = data.tracks || [];
@@ -526,7 +566,7 @@ function startPolling(jobId) {
 
   const poll = async () => {
     try {
-      const res = await fetch(`/api/jobs/${jobId}`);
+      const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
       if (!res.ok) return;
       const data = await res.json();
       const job = data.job;
@@ -557,9 +597,63 @@ function startPolling(jobId) {
 }
 
 async function handleGenerate() {
+  if (state.runtimeMode === "browser_dsp") {
+    $("#generateBtn").disabled = true;
+    const logs = [];
+    const pushProgress = (progress, stage, message) => {
+      logs.push(`[${new Date().toLocaleTimeString()}] ${stage}: ${message}`);
+      updateJobUI({ status: "running", progress, stage, message, logs });
+    };
+    try {
+      let created = [];
+      if (state.mode === "original") {
+        created = await generateOriginalInBrowser({
+          presetId: state.presetId,
+          autoDirection: state.autoDirection,
+          durationSeconds: state.durationSeconds,
+          variations: state.variations,
+          qualityId: state.qualityId,
+          onProgress: pushProgress,
+        });
+      } else {
+        if (!state.uploadFile) {
+          $("#generateBtn").disabled = false;
+          showToast("Please upload an audio file first.", "err");
+          return;
+        }
+        created = await generateRemixInBrowser({
+          file: state.uploadFile,
+          presetId: state.presetId,
+          durationSeconds: state.durationSeconds,
+          variations: state.variations,
+          qualityId: state.qualityId,
+          onProgress: pushProgress,
+        });
+      }
+      created.forEach((tr) => state.openCaptions.add(tr.id));
+      state.tracks = [...created, ...state.tracks];
+      renderTracks();
+      logs.push(`[${new Date().toLocaleTimeString()}] Completed ${created.length} full-length track(s).`);
+      updateJobUI({
+        status: "completed",
+        progress: 100,
+        stage: "Completed",
+        message: `Generated ${created.length} full-length track(s) in browser with English caption packs!`,
+        logs,
+      });
+      showToast(`Generated ${created.length} full-length track(s)!`, "ok");
+    } catch (err) {
+      updateJobUI({ status: "failed", progress: 0, stage: "Failed", message: err.message, logs: [...logs, `ERROR: ${err.message}`] });
+      showToast(`Audio generation failed: ${err.message}`, "err");
+    } finally {
+      $("#generateBtn").disabled = false;
+    }
+    return;
+  }
+
   if (state.mode === "original") {
     try {
-      const res = await fetch("/api/generate/original", {
+      const res = await fetch(apiUrl("/api/generate/original"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -588,7 +682,7 @@ async function handleGenerate() {
     fd.append("variations", String(state.variations));
     fd.append("quality_id", state.qualityId);
     try {
-      const res = await fetch("/api/generate/remix", { method: "POST", body: fd });
+      const res = await fetch(apiUrl("/api/generate/remix"), { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Could not start remix job.");
       startPolling(data.job.id);
@@ -599,8 +693,17 @@ async function handleGenerate() {
 }
 
 async function openStatusDialog() {
-  const res = await fetch("/api/system/status");
-  const sys = await res.json();
+  let sys;
+  if (state.runtimeMode === "python_api") {
+    try {
+      const res = await fetch(apiUrl("/api/system/status"));
+      sys = await res.json();
+    } catch {
+      sys = getBrowserConfig().system;
+    }
+  } else {
+    sys = getBrowserConfig().system;
+  }
   const depRows = Object.entries(sys.dependencies || {})
     .map(([k, v]) => {
       const cls = v.available ? "diag-ok" : "diag-off";
@@ -611,14 +714,20 @@ async function openStatusDialog() {
   const ai = sys.ai_music_model;
   $("#statusDialogBody").innerHTML = `
     <div class="diag-box">
+      <h3>Active Runtime Mode &amp; Remote Python Backend</h3>
+      <p><strong>Mode:</strong> <span class="diag-ok">${state.runtimeMode === "python_api" ? "Python FastAPI + FFmpeg + Pedalboard" : "Browser Web Audio API (Vercel Live)"}</span></p>
+      <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;">
+        <input id="apiBaseInput" type="url" value="${escapeHtml(state.apiBase)}" placeholder="Optional Python API URL (e.g. https://your-api.onrender.com)" style="flex:1;min-width:220px;padding:0.48rem 0.7rem;border-radius:8px;border:1px solid rgba(148,163,184,0.28);background:#0c1018;color:#f8fafc;font:0.78rem var(--font-mono);" />
+        <button type="button" id="saveApiBaseBtn" class="btn-secondary">Connect &amp; Reload</button>
+      </div>
+    </div>
+    <div class="diag-box">
       <h3>Hardware &amp; Runtime</h3>
       <div class="diag-grid">
-        <div class="diag-row"><span>Python</span><span>${escapeHtml(sys.python)}</span></div>
-        <div class="diag-row"><span>CPU Cores</span><span>${sys.cpu_cores}</span></div>
+        <div class="diag-row"><span>Platform</span><span>${escapeHtml(sys.platform || "—")}</span></div>
+        <div class="diag-row"><span>CPU Cores</span><span>${sys.cpu_cores ?? "?"}</span></div>
         <div class="diag-row"><span>RAM</span><span>${sys.ram_gb ?? "?"} GB</span></div>
-        <div class="diag-row"><span>Disk Free</span><span>${sys.disk_free_gb ?? "?"} GB</span></div>
-        <div class="diag-row"><span>CUDA GPU</span><span class="${sys.gpu.cuda_available ? "diag-ok" : "diag-warn"}">${sys.gpu.cuda_available ? escapeHtml(sys.gpu.device_name) : "Not active (CPU)"}</span></div>
-        <div class="diag-row"><span>FFmpeg</span><span class="${sys.ffmpeg.available ? "diag-ok" : "diag-off"}">${sys.ffmpeg.available ? "Ready" : "Missing"}</span></div>
+        <div class="diag-row"><span>FFmpeg</span><span class="${sys.ffmpeg?.available ? "diag-ok" : "diag-warn"}">${sys.ffmpeg?.available ? "Ready" : "Browser WAV mode"}</span></div>
       </div>
     </div>
     <div class="diag-box">
@@ -637,12 +746,27 @@ async function openStatusDialog() {
       <div class="diag-grid">${depRows}</div>
     </div>
   `;
+  $("#saveApiBaseBtn")?.addEventListener("click", () => {
+    const val = ($("#apiBaseInput").value || "").trim().replace(/\/+$/, "");
+    if (val) localStorage.setItem(API_BASE_KEY, val);
+    else localStorage.removeItem(API_BASE_KEY);
+    location.reload();
+  });
   $("#statusDialog").showModal();
 }
 
 async function openSoundLibDialog() {
-  const res = await fetch("/api/sound-library");
-  const lib = await res.json();
+  let lib;
+  if (state.runtimeMode === "python_api") {
+    try {
+      const res = await fetch(apiUrl("/api/sound-library"));
+      lib = await res.json();
+    } catch {
+      lib = getBrowserSoundLibrary();
+    }
+  } else {
+    lib = getBrowserSoundLibrary();
+  }
   const rows = (lib.assets || [])
     .map(
       (a) => `<div class="diag-row"><span>${escapeHtml(a.label)} <small style="color:#8a99b0">(${escapeHtml(a.category)})</small></span><span class="diag-ok">${a.duration_seconds}s · 24b</span></div>`
@@ -767,19 +891,26 @@ function bindEvents() {
 async function init() {
   bindEvents();
   try {
-    const res = await fetch("/api/config");
-    if (!res.ok) throw new Error("Failed to load studio configuration.");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch(apiUrl("/api/config"), { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error("Backend API unavailable");
+    const ctype = res.headers.get("content-type") || "";
+    if (!ctype.includes("application/json")) throw new Error("Static host detected");
     state.config = await res.json();
-    state.durationSeconds = state.config.default_duration_seconds;
-    state.variations = state.config.default_variations;
-    state.qualityId = state.config.default_quality;
-    $("#durationSlider").value = String(state.durationSeconds);
-    renderControls();
-    renderSystemBanner(state.config.system);
-    await fetchTracks();
-  } catch (err) {
-    showToast(`Startup error: ${err.message}`, "err");
+    state.runtimeMode = "python_api";
+  } catch {
+    state.runtimeMode = "browser_dsp";
+    state.config = getBrowserConfig();
   }
+  state.durationSeconds = state.config.default_duration_seconds;
+  state.variations = state.config.default_variations;
+  state.qualityId = state.config.default_quality;
+  $("#durationSlider").value = String(state.durationSeconds);
+  renderControls();
+  renderSystemBanner(state.config.system);
+  await fetchTracks();
 }
 
 init();

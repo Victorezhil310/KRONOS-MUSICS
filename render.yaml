@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: kronos-sound-api
+    env: docker
+    plan: free
+    healthCheckPath: /api/system/status
+    envVars:
+      - key: ENABLE_AI_MUSIC_MODEL
+        value: "false"

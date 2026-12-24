@@ -21,6 +21,7 @@ data/
 *.key
 
 # IDE & OS files
+.vercel/
 .vscode/
 .idea/
 .DS_Store
