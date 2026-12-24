@@ -294,10 +294,125 @@
 
       <div id="trackList" class="track-list"></div>
     </section>
+
+    <!-- 9:16 & 16:9 Beat-Synced Music Visualizer & Video Studio -->
+    <section class="viz-section" id="visualizerSection" aria-label="9:16 and 16:9 Beat-Reactive Music Visualizer">
+      <div class="viz-header">
+        <div>
+          <h2>Beat-Synced Visualizer &amp; Video Studio <span class="count-pill">18 FX · 12 CENTER</span></h2>
+          <p class="section-meta">Upload background &amp; center images, switch 9:16 (Reels/Shorts) or 16:9 (YouTube), pick animations, play any song, and record video.</p>
+        </div>
+        <div class="viz-ratio-group" role="group" aria-label="Visualizer aspect ratio">
+          <button type="button" class="chip-btn active" data-viz-ratio="9:16">9:16 Reels/Shorts</button>
+          <button type="button" class="chip-btn" data-viz-ratio="16:9">16:9 YouTube</button>
+        </div>
+      </div>
+
+      <div class="viz-layout">
+        <!-- Live Preview Canvas Stage -->
+        <div class="viz-stage">
+          <div class="viz-canvas-wrap" id="vizCanvasWrap" data-ratio="9:16">
+            <canvas id="vizCanvas" width="720" height="1280" aria-label="Live beat-synced music visualizer preview"></canvas>
+          </div>
+          <div class="viz-transport">
+            <button type="button" id="vizPlayBtn" class="btn-secondary">▶ Play / Pause</button>
+            <button type="button" id="vizShuffleBtn" class="btn-secondary">⇄ Next Animation</button>
+            <button type="button" id="vizRecordBtn" class="btn-dl">● Record Video (WebM)</button>
+          </div>
+        </div>
+
+        <!-- Visualizer Controls -->
+        <div class="viz-controls">
+          <div class="viz-grid-2">
+            <label class="viz-upload-btn">
+              <input type="file" id="vizBgInput" accept="image/*" hidden />
+              <strong id="vizBgLabel">Upload Background Image</strong>
+              <span>Beats &amp; zooms to bass</span>
+            </label>
+            <label class="viz-upload-btn">
+              <input type="file" id="vizCenterInput" accept="image/*" hidden />
+              <strong id="vizCenterLabel">Upload Center Image</strong>
+              <span>Logo / cover in middle</span>
+            </label>
+          </div>
+
+          <div class="viz-grid-2">
+            <label class="viz-upload-btn alt">
+              <input type="file" id="vizAudioInput" accept="audio/*,.mpeg,.mp3,.wav,.m4a,.ogg" hidden />
+              <strong id="vizAudioLabel">Load Local Audio File</strong>
+              <span>Or play any track above</span>
+            </label>
+            <div class="viz-field">
+              <label for="vizTrackSelect">Or Select Generated Track</label>
+              <select id="vizTrackSelect" class="viz-select">
+                <option value="">(Play a track or load audio)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="viz-grid-2">
+            <div class="viz-field">
+              <label for="vizAnimSelect">Main Visualizer Animation (18)</label>
+              <select id="vizAnimSelect" class="viz-select"></select>
+            </div>
+            <div class="viz-field">
+              <label for="vizCenterAnimSelect">Center Image Beat Animation (12)</label>
+              <select id="vizCenterAnimSelect" class="viz-select"></select>
+            </div>
+          </div>
+
+          <div class="viz-grid-3">
+            <div class="viz-field">
+              <label for="vizShapeSelect">Center Frame</label>
+              <select id="vizShapeSelect" class="viz-select">
+                <option value="circle">Circle</option>
+                <option value="rounded">Rounded Square</option>
+                <option value="hex">Hexagon</option>
+              </select>
+            </div>
+            <div class="viz-field">
+              <label for="vizColorInput">Glow Color</label>
+              <input type="color" id="vizColorInput" value="#38bdf8" class="viz-color" />
+            </div>
+            <label class="toggle-chip viz-check">
+              <input type="checkbox" id="vizAutoCycle" />
+              <span>Auto-Cycle FX</span>
+            </label>
+          </div>
+
+          <div class="viz-sliders">
+            <div class="mini-slider">
+              <div class="control-head"><label for="vizBlurSlider">BG Blur</label><span id="vizBlurVal" class="mono-value">4px</span></div>
+              <input type="range" id="vizBlurSlider" min="0" max="20" step="1" value="4" />
+            </div>
+            <div class="mini-slider">
+              <div class="control-head"><label for="vizDimSlider">BG Darkness</label><span id="vizDimVal" class="mono-value">42%</span></div>
+              <input type="range" id="vizDimSlider" min="0" max="85" step="5" value="42" />
+            </div>
+            <div class="mini-slider">
+              <div class="control-head"><label for="vizSizeSlider">Center Size</label><span id="vizSizeVal" class="mono-value">100%</span></div>
+              <input type="range" id="vizSizeSlider" min="55" max="145" step="5" value="100" />
+            </div>
+            <div class="mini-slider">
+              <div class="control-head"><label for="vizSensSlider">Beat Power</label><span id="vizSensVal" class="mono-value">115%</span></div>
+              <input type="range" id="vizSensSlider" min="50" max="180" step="5" value="115" />
+            </div>
+          </div>
+
+          <div class="viz-bottom-row">
+            <label class="toggle-chip">
+              <input type="checkbox" id="vizShowTitle" checked />
+              <span>Show Title Overlay</span>
+            </label>
+            <button type="button" id="vizClearImgsBtn" class="btn-ghost-sm">Clear Images</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Hidden Global Audio Element -->
-  <audio id="globalAudio" preload="metadata"></audio>
+  <audio id="globalAudio" preload="metadata" crossorigin="anonymous"></audio>
 
   <!-- System Diagnostics & AI Model Status Dialog -->
   <dialog id="statusDialog" class="studio-dialog" aria-labelledby="statusDialogTitle">

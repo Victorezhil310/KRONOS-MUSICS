@@ -5,6 +5,14 @@ import {
   getBrowserConfig,
   getBrowserSoundLibrary,
 } from "./studio-engine.js";
+import {
+  CENTER_ANIMATIONS,
+  KronosVisualizer,
+  VISUALIZER_ANIMATIONS,
+} from "./visualizer.js";
+
+let visualizer = null;
+let localVizAudioUrl = null;
 
 const API_BASE_KEY = "kronos_api_base";
 
@@ -478,6 +486,7 @@ function renderTracks() {
 
   const list = $("#trackList");
   list.innerHTML = "";
+  syncVizTrackOptions();
 
   for (const t of filtered) {
     const card = document.createElement("article");
@@ -594,12 +603,206 @@ function renderTracks() {
   }
 }
 
+function syncVizTrackOptions() {
+  const sel = $("#vizTrackSelect");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">(Play a track or load audio)</option>`;
+  for (const t of state.tracks) {
+    const opt = document.createElement("option");
+    opt.value = t.id;
+    opt.textContent = `${t.title} · ${fmtTime(t.duration_seconds)}`;
+    sel.appendChild(opt);
+  }
+  if (prev && state.tracks.some((t) => t.id === prev)) sel.value = prev;
+  else if (state.playingTrackId) sel.value = state.playingTrackId;
+}
+
+function initVisualizer() {
+  const canvas = document.getElementById("vizCanvas");
+  if (!canvas || visualizer) return;
+  visualizer = new KronosVisualizer(canvas, audioEl);
+  visualizer.start();
+
+  // Populate 18 Main + 12 Center animations
+  const animSel = $("#vizAnimSelect");
+  animSel.innerHTML = "";
+  for (const a of VISUALIZER_ANIMATIONS) {
+    const opt = document.createElement("option");
+    opt.value = a.id;
+    opt.textContent = a.name;
+    animSel.appendChild(opt);
+  }
+  animSel.value = visualizer.animId;
+  animSel.addEventListener("change", () => { visualizer.animId = animSel.value; });
+
+  const cAnimSel = $("#vizCenterAnimSelect");
+  cAnimSel.innerHTML = "";
+  for (const a of CENTER_ANIMATIONS) {
+    const opt = document.createElement("option");
+    opt.value = a.id;
+    opt.textContent = a.name;
+    cAnimSel.appendChild(opt);
+  }
+  cAnimSel.value = visualizer.centerAnimId;
+  cAnimSel.addEventListener("change", () => { visualizer.centerAnimId = cAnimSel.value; });
+
+  // 9:16 vs 16:9 ratio buttons
+  $$("[data-viz-ratio]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const r = btn.dataset.vizRatio;
+      visualizer.setRatio(r);
+      $("#vizCanvasWrap").dataset.ratio = r;
+      $$("[data-viz-ratio]").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  // Upload background image
+  $("#vizBgInput").addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      await visualizer.setBgImage(file);
+      $("#vizBgLabel").textContent = file.name.slice(0, 26);
+      showToast("Background image loaded — beats with bass!");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  });
+
+  // Upload center image
+  $("#vizCenterInput").addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      await visualizer.setCenterImage(file);
+      $("#vizCenterLabel").textContent = file.name.slice(0, 26);
+      showToast("Center image loaded — beat animation active!");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  });
+
+  // Load any local audio straight into visualizer
+  $("#vizAudioInput").addEventListener("change", (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    if (localVizAudioUrl) {
+      try { URL.revokeObjectURL(localVizAudioUrl); } catch {}
+    }
+    localVizAudioUrl = URL.createObjectURL(file);
+    state.playingTrackId = null;
+    audioEl.src = localVizAudioUrl;
+    audioEl.load();
+    visualizer.trackTitle = file.name.replace(/\.[^.]+$/, "").slice(0, 32).toUpperCase();
+    visualizer.trackSub = "LOCAL AUDIO · BEAT SYNCED";
+    $("#vizAudioLabel").textContent = file.name.slice(0, 26);
+    visualizer.connectAudio();
+    audioEl.play().catch(() => showToast("Tap Play to start audio.", "err"));
+  });
+
+  // Track selector
+  $("#vizTrackSelect").addEventListener("change", () => {
+    const id = $("#vizTrackSelect").value;
+    const tr = state.tracks.find((x) => x.id === id);
+    if (tr) playTrack(tr);
+  });
+
+  $("#vizShapeSelect").addEventListener("change", (ev) => {
+    visualizer.centerShape = ev.target.value;
+  });
+  $("#vizColorInput").addEventListener("input", (ev) => {
+    visualizer.accent = ev.target.value;
+  });
+  $("#vizAutoCycle").addEventListener("change", (ev) => {
+    visualizer.autoCycle = ev.target.checked;
+  });
+  $("#vizShowTitle").addEventListener("change", (ev) => {
+    visualizer.showTitle = ev.target.checked;
+  });
+
+  const vizSliders = [
+    ["vizBlurSlider", "vizBlurVal", (v) => { visualizer.bgBlur = v; return `${v}px`; }],
+    ["vizDimSlider", "vizDimVal", (v) => { visualizer.bgDim = v / 100; return `${v}%`; }],
+    ["vizSizeSlider", "vizSizeVal", (v) => { visualizer.centerScale = v / 100; return `${v}%`; }],
+    ["vizSensSlider", "vizSensVal", (v) => { visualizer.sensitivity = v / 100; return `${v}%`; }],
+  ];
+  for (const [id, vid, fn] of vizSliders) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener("input", () => {
+      const label = fn(Number(el.value));
+      document.getElementById(vid).textContent = label;
+    });
+  }
+
+  $("#vizPlayBtn").addEventListener("click", () => {
+    visualizer.connectAudio();
+    if (!audioEl.src) {
+      if (state.tracks.length) {
+        playTrack(state.tracks[0]);
+        return;
+      }
+      showToast("Load an audio file or generate a track first.", "err");
+      return;
+    }
+    if (audioEl.paused) audioEl.play().catch(() => {});
+    else audioEl.pause();
+  });
+
+  $("#vizShuffleBtn").addEventListener("click", () => {
+    const nextIdx = (VISUALIZER_ANIMATIONS.findIndex((a) => a.id === visualizer.animId) + 1) % VISUALIZER_ANIMATIONS.length;
+    visualizer.animId = VISUALIZER_ANIMATIONS[nextIdx].id;
+    animSel.value = visualizer.animId;
+    const cNextIdx = (CENTER_ANIMATIONS.findIndex((a) => a.id === visualizer.centerAnimId) + 1) % CENTER_ANIMATIONS.length;
+    visualizer.centerAnimId = CENTER_ANIMATIONS[cNextIdx].id;
+    cAnimSel.value = visualizer.centerAnimId;
+    showToast(`Animation: ${VISUALIZER_ANIMATIONS[nextIdx].name}`);
+  });
+
+  $("#vizClearImgsBtn").addEventListener("click", () => {
+    visualizer.setBgImage(null);
+    visualizer.setCenterImage(null);
+    $("#vizBgLabel").textContent = "Upload Background Image";
+    $("#vizCenterLabel").textContent = "Upload Center Image";
+    $("#vizBgInput").value = "";
+    $("#vizCenterInput").value = "";
+  });
+
+  visualizer.onRecordState = (recording) => {
+    const btn = $("#vizRecordBtn");
+    btn.classList.toggle("recording", recording);
+    btn.textContent = recording ? "■ Stop & Save Video" : "● Record Video (WebM)";
+  };
+  $("#vizRecordBtn").addEventListener("click", () => {
+    try {
+      if (visualizer.recorder && visualizer.recorder.state === "recording") {
+        visualizer.stopRecording();
+        showToast("Video saved as WebM download!");
+      } else {
+        visualizer.startRecording();
+        if (!audioEl.src && state.tracks.length) playTrack(state.tracks[0]);
+        else if (audioEl.src && audioEl.paused) audioEl.play().catch(() => {});
+        showToast("Recording live video… click Stop & Save when done.");
+      }
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  });
+}
+
 function playTrack(track, seekRatio = null) {
+  if (visualizer) {
+    visualizer.connectAudio();
+    visualizer.trackTitle = (track.title || "KRONOS SOUND").toUpperCase();
+    visualizer.trackSub = `${track.preset_name} · ${Math.round(track.bpm)} BPM`;
+  }
   if (state.playingTrackId !== track.id) {
     state.playingTrackId = track.id;
     audioEl.src = track.is_browser_blob ? track.stream_url : apiUrl(track.stream_url);
     audioEl.load();
   }
+  syncVizTrackOptions();
   const applySeekAndPlay = () => {
     if (seekRatio !== null && isFinite(audioEl.duration) && audioEl.duration > 0) {
       audioEl.currentTime = seekRatio * audioEl.duration;
@@ -1087,6 +1290,7 @@ async function init() {
   $("#durationSlider").value = String(state.durationSeconds);
   renderControls();
   renderSystemBanner(state.config.system);
+  initVisualizer();
   await fetchTracks();
 }
 

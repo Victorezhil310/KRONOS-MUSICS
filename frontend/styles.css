@@ -1634,6 +1634,201 @@ input[type="range"]:focus-visible {
   cursor: pointer;
 }
 
+/* 9:16 & 16:9 Beat-Synced Visualizer Studio */
+.viz-section {
+  background: rgba(12, 16, 24, 0.90);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.viz-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+  flex-wrap: wrap;
+}
+
+.viz-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.viz-ratio-group {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.viz-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 390px) 1fr;
+  gap: 1.35rem;
+  align-items: start;
+}
+
+.viz-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.viz-canvas-wrap {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #03050a;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+}
+
+.viz-canvas-wrap[data-ratio="9:16"] {
+  max-width: 310px;
+  aspect-ratio: 9 / 16;
+}
+
+.viz-canvas-wrap[data-ratio="16:9"] {
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+#vizCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.viz-transport {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: center;
+  width: 100%;
+}
+
+.viz-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.viz-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.viz-grid-3 {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 1.1fr;
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.viz-upload-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.06);
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.viz-upload-btn:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.viz-upload-btn.alt {
+  border-color: rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.07);
+}
+
+.viz-upload-btn strong {
+  font-size: 0.82rem;
+  color: var(--text-0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-upload-btn span {
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+
+.viz-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.viz-field label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.viz-select {
+  min-height: 40px;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-2);
+  color: var(--text-0);
+  font: 500 0.8rem/1.2 var(--font-sans);
+}
+
+.viz-color {
+  width: 100%;
+  height: 40px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-2);
+  cursor: pointer;
+}
+
+.viz-check {
+  height: 40px;
+  justify-content: center;
+}
+
+.viz-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.95rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+}
+
+.viz-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+#vizRecordBtn.recording {
+  border-color: rgba(239, 68, 68, 0.75);
+  background: rgba(239, 68, 68, 0.25);
+  color: #fecaca;
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border);
@@ -1663,6 +1858,9 @@ input[type="range"]:focus-visible {
   .controls-grid {
     grid-template-columns: 1fr;
   }
+  .viz-layout {
+    grid-template-columns: 1fr;
+  }
   .presets-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1675,6 +1873,12 @@ input[type="range"]:focus-visible {
 }
 
 @media (max-width: 600px) {
+  .viz-grid-2, .viz-grid-3, .viz-sliders {
+    grid-template-columns: 1fr;
+  }
+  .viz-section {
+    padding: 1rem;
+  }
   .studio-card {
     padding: 1.05rem;
   }
