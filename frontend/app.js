@@ -134,7 +134,11 @@ function updateCta() {
   const btnText = $("#generateBtnText");
   const hint = $("#ctaHint");
   const qProf = state.config?.quality_profiles.find((q) => q.id === state.qualityId);
-  const qLabel = qProf ? `${qProf.wav_bits}-bit WAV · ${qProf.mp3_bitrate} MP3` : "WAV + MP3";
+  const qLabel = qProf
+    ? (state.runtimeMode === "browser_dsp"
+        ? `${qProf.wav_bits}-bit WAV`
+        : `${qProf.wav_bits}-bit WAV · ${qProf.mp3_bitrate} MP3`)
+    : "WAV";
   const durStr = fmtTime(state.durationSeconds);
   const v = state.variations;
   if (state.mode === "original") {
@@ -205,7 +209,7 @@ function renderControls() {
     btn.role = "radio";
     btn.setAttribute("aria-checked", String(q.id === state.qualityId));
     btn.className = `quality-card${q.id === state.qualityId ? " active" : ""}`;
-    btn.innerHTML = `<strong>${escapeHtml(q.label)}</strong><span>${q.sample_rate / 1000}kHz · ${q.wav_bits}b · ${q.mp3_bitrate}</span>`;
+    btn.innerHTML = `<strong>${escapeHtml(q.label)}</strong><span>${q.sample_rate / 1000}kHz · ${q.wav_bits}b${q.mp3_bitrate === "WAV" ? " WAV" : ` · ${q.mp3_bitrate}`}</span>`;
     btn.addEventListener("click", () => {
       state.qualityId = q.id;
       $$(".quality-card").forEach((el) => {
@@ -733,7 +737,7 @@ async function openStatusDialog() {
     <div class="diag-box">
       <h3>Neural AI Music-Generation Model &amp; License</h3>
       <p><strong>Model ID:</strong> <code>${escapeHtml(ai.model_id)}</code> · <strong>Status:</strong> <span class="${ai.available ? "diag-ok" : "diag-warn"}">${ai.status.toUpperCase()}</span></p>
-      <p><strong>License:</strong> ${escapeHtml(ai.license)} (${ai.commercial_safe ? "Commercial OK" : "Non-Commercial weights"})</p>
+      <p><strong>License:</strong> ${escapeHtml(ai.license)}${ai.commercial_safe ? " (Commercial OK)" : ""}</p>
       ${ai.reasons?.length ? `<ul>${ai.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
       <p><em>${escapeHtml(ai.fallback_notice)}</em></p>
     </div>
