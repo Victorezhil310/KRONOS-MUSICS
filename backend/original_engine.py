@@ -28,7 +28,7 @@ from backend.arrangement import (
     mix_at,
     plan_bar_sections,
 )
-from backend.config import AI_MODEL_CONFIG, SIGNATURE_IDENTITY
+from backend.config import AI_MODEL_CONFIG, DEFAULT_CONTROLS, SIGNATURE_IDENTITY, SPEED_MODES
 from backend.sound_library import load_sample
 from backend.system_check import get_system_status
 
@@ -416,9 +416,18 @@ def generate_original_track(
     duration_seconds: int,
     variation_index: int = 0,
     prefer_ai_model: bool = True,
+    controls: Optional[dict] = None,
     progress_cb: Optional[Callable[[float, str, str], None]] = None,
 ) -> dict:
     """Create a full-length (60–300s) original montage track with 8 distinct musical sections."""
+    ctrl = {**DEFAULT_CONTROLS, **(controls or {})}
+    speed_cfg = SPEED_MODES.get(str(ctrl.get("speed_mode", "normal")), SPEED_MODES["normal"])
+    bass_mult = float(np.clip(float(ctrl.get("bass_level", 100)) / 100.0, 0.0, 1.6))
+    dist_mult = float(np.clip(float(ctrl.get("distortion_level", 70)) / 70.0, 0.0, 2.2))
+    rev_mult = float(np.clip(float(ctrl.get("reverb_level", 45)) / 45.0, 0.0, 2.2))
+    beat_mult = float(np.clip(float(ctrl.get("beat_level", 90)) / 90.0, 0.0, 1.7))
+    fx_mult = float(np.clip(float(ctrl.get("fx_level", 80)) / 80.0, 0.0, 1.9))
+
     var_prof = _pick_variation_profile(variation_index)
 
     # Attempt real neural AI MusicGen first ONLY when genuinely installed & available
@@ -447,11 +456,18 @@ def generate_original_track(
     seed_int = int(hashlib.sha256(f"{track_id}:{preset['id']}:{variation_index}".encode("utf-8")).hexdigest()[:12], 16)
     rng = random.Random(seed_int)
 
-    dna = preset["synth_dna"]
+    dna = dict(preset["synth_dna"])
+    dna["cowbell_gain"] = float(dna["cowbell_gain"]) * fx_mult
+    dna["sub_drive"] = float(dna["sub_drive"]) * (0.45 + 0.55 * dist_mult)
+    dna["kick_punch"] = float(dna["kick_punch"]) * beat_mult
+    dna["snare_snap"] = float(dna["snare_snap"]) * beat_mult
+    dna["brass_level"] = float(dna["brass_level"]) * (0.4 + 0.6 * fx_mult)
+
     b_lo, b_hi = preset["bpm_range"]
-    bpm = float(np.clip(rng.uniform(b_lo, b_hi) + var_prof["bpm_offset"], 74.0, 168.0))
+    bpm = float(np.clip((rng.uniform(b_lo, b_hi) + var_prof["bpm_offset"]) * float(speed_cfg["bpm_mult"]), 58.0, 178.0))
     musical_key = preset["preferred_keys"][variation_index % len(preset["preferred_keys"])]
-    root_midi_sub = key_to_root_midi(musical_key, octave=1) + var_prof["pitch_offset"]
+    pitch_shift_speed = int(round(float(speed_cfg["pitch_st"]) * 0.55))
+    root_midi_sub = key_to_root_midi(musical_key, octave=1) + var_prof["pitch_offset"] + pitch_shift_speed
     # Keep sub root inside musical chest-shaking window (28..45 MIDI ~ 41..110 Hz)
     while root_midi_sub < 27:
         root_midi_sub += 12
@@ -742,14 +758,23 @@ def generate_original_track(
     bass_bus *= (sc_env[:, None] * 0.90 + 0.10)
     music_bus *= (sc_env[:, None] * 0.52 + 0.48)
 
-    # Mix buses together
-    mix = drums_bus * 0.92 + bass_bus * 0.96 + music_bus * 0.85 + fx_bus * 0.72
-    mix = np.tanh(mix * 1.05).astype(np.float32)
+    # Mix buses together (respecting user adjustable mix controls!)
+    mix = drums_bus * (0.92 * beat_mult) + bass_bus * (0.96 * bass_mult) + music_bus * 0.85 + fx_bus * (0.72 * fx_mult)
+    mix = np.tanh(mix * (0.95 + 0.25 * dist_mult)).astype(np.float32)
 
-    # Apply preset Pedalboard DSP chain
+    # Apply preset Pedalboard DSP chain scaled by user sliders
+    tuned_preset = {
+        **preset,
+        "dsp": {
+            **preset["dsp"],
+            "low_shelf_db": float(preset["dsp"]["low_shelf_db"]) * bass_mult,
+            "distortion_db": float(preset["dsp"]["distortion_db"]) * dist_mult,
+            "reverb_wet": float(np.clip(float(preset["dsp"]["reverb_wet"]) * rev_mult, 0.0, 0.65)),
+        },
+    }
     if progress_cb:
-        progress_cb(0.82, "Preset Sound Design", f"Processing {preset['name']} Pedalboard DSP chain...")
-    mix = _apply_preset_pedalboard(mix, preset, sr=SYNTH_SR)
+        progress_cb(0.82, "Preset Sound Design", f"Processing {preset['name']} ({speed_cfg['label']}) DSP rack...")
+    mix = _apply_preset_pedalboard(mix, tuned_preset, sr=SYNTH_SR)
 
     # Trim strictly to target duration (final bar overrun removed cleanly)
     target_samples = int(round(duration_seconds * SYNTH_SR))

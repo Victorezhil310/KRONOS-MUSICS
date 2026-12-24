@@ -13,12 +13,20 @@ const state = {
   runtimeMode: "python_api", // "python_api" | "browser_dsp"
   apiBase: (localStorage.getItem(API_BASE_KEY) || "").replace(/\/+$/, ""),
   mode: "original", // "original" | "remix"
-  presetId: "original_signature",
+  presetId: "phonk_mashup_og",
   durationSeconds: 120,
   variations: 3,
   qualityId: "studio",
   autoDirection: true,
-  uploadFile: null,
+  controls: {
+    speed_mode: "normal",
+    bass_level: 100,
+    distortion_level: 70,
+    reverb_level: 45,
+    beat_level: 90,
+    fx_level: 80,
+  },
+  uploadFiles: [], // 1 continuous song OR 2–6 mashup parts
   tracks: [],
   filter: "all",
   activeJobId: null,
@@ -142,14 +150,129 @@ function updateCta() {
   const durStr = fmtTime(state.durationSeconds);
   const v = state.variations;
   if (state.mode === "original") {
-    btnText.textContent = "GENERATE ORIGINAL MUSIC";
-    hint.textContent = `Creates ${v} full-length ${durStr} track${v > 1 ? "s" : ""} (${qLabel}) with automatic English caption packs.`;
+    btnText.textContent = "GENERATE PHONK MASHUP";
+    hint.textContent = `Creates ${v} full-length ${durStr} track${v > 1 ? "s" : ""} (${qLabel}) with real beats, ${speedLabel()}, & English captions.`;
   } else {
-    btnText.textContent = "GENERATE MONTAGE REMIX";
-    hint.textContent = state.uploadFile
-      ? `Remixes '${state.uploadFile.name}' into ${v} full-length ${durStr} version${v > 1 ? "s" : ""} (${qLabel}).`
-      : `Upload an audio file first to create ${v} full-length ${durStr} remix version${v > 1 ? "s" : ""}.`;
+    btnText.textContent = state.uploadFiles.length > 1 ? "GENERATE SONG MASHUP" : "GENERATE MONTAGE REMIX";
+    if (state.uploadFiles.length === 1) {
+      hint.textContent = `Remixes '${state.uploadFiles[0].name}' continuously into ${v} full-length ${durStr} version${v > 1 ? "s" : ""} (${qLabel}).`;
+    } else if (state.uploadFiles.length > 1) {
+      hint.textContent = `Mashes up ${state.uploadFiles.length} uploaded song parts into ${v} full-length ${durStr} phonk cut${v > 1 ? "s" : ""} (${qLabel}).`;
+    } else {
+      hint.textContent = `Upload 1–6 song parts first to create ${v} full-length ${durStr} remix/mashup version${v > 1 ? "s" : ""}.`;
+    }
   }
+}
+
+function speedLabel() {
+  if (state.controls.speed_mode === "auto") return "Auto Speeds";
+  const found = (state.config?.speed_modes || []).find((s) => s.id === state.controls.speed_mode);
+  return found ? found.label : "Normal";
+}
+
+function syncMiniSlider(id, valId, value) {
+  const el = document.getElementById(id);
+  const out = document.getElementById(valId);
+  if (!el) return;
+  el.value = String(value);
+  el.style.setProperty("--attr-min", el.min || 0);
+  el.style.setProperty("--attr-max", el.max || 150);
+  el.style.setProperty("--control-value", String(value));
+  if (out) out.textContent = `${value}%`;
+}
+
+function renderSpeedChips() {
+  const wrap = $("#speedChips");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  const modes = [
+    ...(state.mode === "remix" ? [{ id: "auto", label: "Auto Mix", rate: null, pitch_st: null }] : []),
+    ...(state.config?.speed_modes || []),
+  ];
+  // If switching back to Original while on "auto", snap cleanly to "normal"
+  if (state.mode === "original" && state.controls.speed_mode === "auto") {
+    state.controls.speed_mode = "normal";
+  }
+  for (const s of modes) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.role = "radio";
+    const active = state.controls.speed_mode === s.id;
+    btn.setAttribute("aria-checked", String(active));
+    btn.className = `speed-chip${active ? " active" : ""}`;
+    const sub = s.rate ? `${s.rate.toFixed(2)}x` : "Per cut";
+    btn.innerHTML = `${escapeHtml(s.label)}<span>${sub}</span>`;
+    btn.addEventListener("click", () => {
+      state.controls.speed_mode = s.id;
+      renderSpeedChips();
+      updateCta();
+    });
+    wrap.appendChild(btn);
+  }
+}
+
+function syncAllMixSliders() {
+  syncMiniSlider("bassSlider", "bassVal", state.controls.bass_level);
+  syncMiniSlider("distSlider", "distVal", state.controls.distortion_level);
+  syncMiniSlider("reverbSlider", "reverbVal", state.controls.reverb_level);
+  syncMiniSlider("beatSlider", "beatVal", state.controls.beat_level);
+  syncMiniSlider("fxSlider", "fxVal", state.controls.fx_level);
+}
+
+function renderUploadParts() {
+  const wrap = $("#uploadPartsWrap");
+  const list = $("#uploadPartsList");
+  const sum = $("#partsSummary");
+  if (!wrap || !list) return;
+  if (!state.uploadFiles.length) {
+    wrap.hidden = true;
+    list.innerHTML = "";
+    updateCta();
+    return;
+  }
+  wrap.hidden = false;
+  sum.textContent = state.uploadFiles.length === 1
+    ? "1 song ready (continuous remix)"
+    : `${state.uploadFiles.length} parts ready (seamless mashup order)`;
+  list.innerHTML = "";
+  state.uploadFiles.forEach((file, idx) => {
+    const row = document.createElement("div");
+    row.className = "part-row";
+    row.innerHTML = `
+      <div class="part-info">
+        <span class="part-idx">P${idx + 1}</span>
+        <span class="part-name">${escapeHtml(file.name)}</span>
+        <span class="part-size">${fmtSize(file.size)}</span>
+      </div>
+      <div class="part-btns">
+        <button type="button" class="icon-btn-sm" data-move-up="${idx}" aria-label="Move part up" ${idx === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" class="icon-btn-sm" data-move-dn="${idx}" aria-label="Move part down" ${idx === state.uploadFiles.length - 1 ? "disabled" : ""}>↓</button>
+        <button type="button" class="icon-btn-sm" data-rm-part="${idx}" aria-label="Remove part">×</button>
+      </div>
+    `;
+    row.querySelector(`[data-move-up="${idx}"]`)?.addEventListener("click", () => {
+      if (idx > 0) {
+        const tmp = state.uploadFiles[idx - 1];
+        state.uploadFiles[idx - 1] = state.uploadFiles[idx];
+        state.uploadFiles[idx] = tmp;
+        renderUploadParts();
+      }
+    });
+    row.querySelector(`[data-move-dn="${idx}"]`)?.addEventListener("click", () => {
+      if (idx < state.uploadFiles.length - 1) {
+        const tmp = state.uploadFiles[idx + 1];
+        state.uploadFiles[idx + 1] = state.uploadFiles[idx];
+        state.uploadFiles[idx] = tmp;
+        renderUploadParts();
+      }
+    });
+    row.querySelector(`[data-rm-part="${idx}"]`)?.addEventListener("click", () => {
+      state.uploadFiles.splice(idx, 1);
+      renderUploadParts();
+    });
+    list.appendChild(row);
+  });
+  updateCta();
 }
 
 function syncSlider() {
@@ -180,6 +303,7 @@ function switchMode(mode) {
   });
   $("#panel-original").hidden = mode !== "original";
   $("#panel-remix").hidden = mode !== "remix";
+  renderSpeedChips();
   updateCta();
 }
 
@@ -249,6 +373,8 @@ function renderControls() {
     pWrap.appendChild(btn);
   }
 
+  renderSpeedChips();
+  syncAllMixSliders();
   syncSlider();
 }
 
@@ -617,20 +743,22 @@ async function handleGenerate() {
           durationSeconds: state.durationSeconds,
           variations: state.variations,
           qualityId: state.qualityId,
+          controls: { ...state.controls },
           onProgress: pushProgress,
         });
       } else {
-        if (!state.uploadFile) {
+        if (!state.uploadFiles.length) {
           $("#generateBtn").disabled = false;
-          showToast("Please upload an audio file first.", "err");
+          showToast("Please upload at least one audio file first.", "err");
           return;
         }
         created = await generateRemixInBrowser({
-          file: state.uploadFile,
+          files: state.uploadFiles,
           presetId: state.presetId,
           durationSeconds: state.durationSeconds,
           variations: state.variations,
           qualityId: state.qualityId,
+          controls: { ...state.controls },
           onProgress: pushProgress,
         });
       }
@@ -666,6 +794,12 @@ async function handleGenerate() {
           duration_seconds: state.durationSeconds,
           variations: state.variations,
           quality_id: state.qualityId,
+          speed_mode: state.controls.speed_mode === "auto" ? "normal" : state.controls.speed_mode,
+          bass_level: state.controls.bass_level,
+          distortion_level: state.controls.distortion_level,
+          reverb_level: state.controls.reverb_level,
+          beat_level: state.controls.beat_level,
+          fx_level: state.controls.fx_level,
         }),
       });
       const data = await res.json();
@@ -675,16 +809,22 @@ async function handleGenerate() {
       showToast(err.message, "err");
     }
   } else {
-    if (!state.uploadFile) {
-      showToast("Please upload an audio file first.", "err");
+    if (!state.uploadFiles.length) {
+      showToast("Please upload at least one audio file first.", "err");
       return;
     }
     const fd = new FormData();
-    fd.append("file", state.uploadFile);
+    for (const f of state.uploadFiles) fd.append("files", f);
     fd.append("preset_id", state.presetId);
     fd.append("duration_seconds", String(state.durationSeconds));
     fd.append("variations", String(state.variations));
     fd.append("quality_id", state.qualityId);
+    fd.append("speed_mode", state.controls.speed_mode);
+    fd.append("bass_level", String(state.controls.bass_level));
+    fd.append("distortion_level", String(state.controls.distortion_level));
+    fd.append("reverb_level", String(state.controls.reverb_level));
+    fd.append("beat_level", String(state.controls.beat_level));
+    fd.append("fx_level", String(state.controls.fx_level));
     try {
       const res = await fetch(apiUrl("/api/generate/remix"), { method: "POST", body: fd });
       const data = await res.json();
@@ -790,18 +930,17 @@ async function openSoundLibDialog() {
   $("#soundLibDialog").showModal();
 }
 
-function setUploadFile(file) {
-  if (!file) {
-    state.uploadFile = null;
-    $("#selectedFileBar").hidden = true;
-    updateCta();
-    return;
+function addUploadFiles(fileList) {
+  const incoming = Array.from(fileList || []).filter(Boolean);
+  if (!incoming.length) return;
+  for (const f of incoming) {
+    if (state.uploadFiles.length >= 6) {
+      showToast("Maximum 6 song parts allowed at once.", "err");
+      break;
+    }
+    state.uploadFiles.push(f);
   }
-  state.uploadFile = file;
-  $("#selectedFileName").textContent = file.name;
-  $("#selectedFileMeta").textContent = fmtSize(file.size);
-  $("#selectedFileBar").hidden = false;
-  updateCta();
+  renderUploadParts();
 }
 
 function bindEvents() {
@@ -824,6 +963,38 @@ function bindEvents() {
 
   $("#durationSlider").addEventListener("input", syncSlider);
 
+  // Adjustable mix control sliders
+  const sliderBindings = [
+    ["bassSlider", "bassVal", "bass_level"],
+    ["distSlider", "distVal", "distortion_level"],
+    ["reverbSlider", "reverbVal", "reverb_level"],
+    ["beatSlider", "beatVal", "beat_level"],
+    ["fxSlider", "fxVal", "fx_level"],
+  ];
+  for (const [id, valId, key] of sliderBindings) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener("input", () => {
+      state.controls[key] = Number(el.value);
+      syncMiniSlider(id, valId, state.controls[key]);
+    });
+  }
+
+  $("#resetControlsBtn")?.addEventListener("click", () => {
+    state.controls = {
+      speed_mode: state.mode === "remix" ? "auto" : "normal",
+      bass_level: 100,
+      distortion_level: 70,
+      reverb_level: 45,
+      beat_level: 90,
+      fx_level: 80,
+    };
+    renderSpeedChips();
+    syncAllMixSliders();
+    updateCta();
+    showToast("Controls reset to KRONOS Signature defaults.");
+  });
+
   $$("#variationButtons .chip-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.variations = Number(btn.dataset.var);
@@ -832,7 +1003,7 @@ function bindEvents() {
     });
   });
 
-  // Upload dropzone
+  // Upload dropzone (supports 1 continuous song OR up to 6 mashup parts)
   const dz = $("#dropzone");
   const fileInput = $("#audioFileInput");
   dz.addEventListener("click", () => fileInput.click());
@@ -843,7 +1014,8 @@ function bindEvents() {
     }
   });
   fileInput.addEventListener("change", (ev) => {
-    if (ev.target.files?.[0]) setUploadFile(ev.target.files[0]);
+    if (ev.target.files?.length) addUploadFiles(ev.target.files);
+    fileInput.value = "";
   });
   dz.addEventListener("dragover", (ev) => {
     ev.preventDefault();
@@ -853,11 +1025,12 @@ function bindEvents() {
   dz.addEventListener("drop", (ev) => {
     ev.preventDefault();
     dz.classList.remove("dragover");
-    if (ev.dataTransfer?.files?.[0]) setUploadFile(ev.dataTransfer.files[0]);
+    if (ev.dataTransfer?.files?.length) addUploadFiles(ev.dataTransfer.files);
   });
   $("#clearFileBtn").addEventListener("click", () => {
     fileInput.value = "";
-    setUploadFile(null);
+    state.uploadFiles = [];
+    renderUploadParts();
   });
 
   $("#generateBtn").addEventListener("click", handleGenerate);

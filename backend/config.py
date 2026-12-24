@@ -40,6 +40,26 @@ MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
 DEFAULT_VARIATIONS = 3
 MAX_VARIATIONS = 6
 
+# Speed modes (adjustable by user in both UI & API)
+SPEED_MODES: Dict[str, dict] = {
+    "ultra_super_slow": {"id": "ultra_super_slow", "label": "Ultra Super Slow", "rate": 0.68, "pitch_st": -6.5, "bpm_mult": 0.68},
+    "super_slow": {"id": "super_slow", "label": "Super Slow", "rate": 0.80, "pitch_st": -3.8, "bpm_mult": 0.80},
+    "slow": {"id": "slow", "label": "Slow", "rate": 0.90, "pitch_st": -1.8, "bpm_mult": 0.90},
+    "normal": {"id": "normal", "label": "Normal", "rate": 1.00, "pitch_st": 0.0, "bpm_mult": 1.00},
+    "fast": {"id": "fast", "label": "Fast", "rate": 1.12, "pitch_st": 1.9, "bpm_mult": 1.12},
+}
+DEFAULT_SPEED_MODE = "normal"
+
+# Default adjustable user mix controls (0..150% scale, reverb 0..100%)
+DEFAULT_CONTROLS: Dict[str, object] = {
+    "speed_mode": DEFAULT_SPEED_MODE,
+    "bass_level": 100,
+    "distortion_level": 70,
+    "reverb_level": 45,
+    "beat_level": 90,
+    "fx_level": 80,
+}
+
 # Audio quality profiles
 QUALITY_PROFILES: Dict[str, dict] = {
     "standard": {

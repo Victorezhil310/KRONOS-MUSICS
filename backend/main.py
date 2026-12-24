@@ -8,7 +8,7 @@ import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +21,7 @@ from backend.config import (
     ALLOWED_DURATIONS,
     APP_NAME,
     APP_VERSION,
+    DEFAULT_CONTROLS,
     DEFAULT_DURATION_SECONDS,
     DEFAULT_QUALITY,
     DEFAULT_VARIATIONS,
@@ -31,6 +32,7 @@ from backend.config import (
     MIN_DURATION_SECONDS,
     QUALITY_PROFILES,
     SIGNATURE_IDENTITY,
+    SPEED_MODES,
     UPLOADS_DIR,
 )
 from backend.job_manager import job_manager
@@ -92,11 +94,17 @@ def _safe_filename(name: str) -> str:
 
 
 class OriginalGenerateRequest(BaseModel):
-    preset_id: str = Field(default="original_signature")
+    preset_id: str = Field(default="phonk_mashup_og")
     auto_direction: bool = Field(default=True)
     duration_seconds: int = Field(default=DEFAULT_DURATION_SECONDS)
     variations: int = Field(default=DEFAULT_VARIATIONS)
     quality_id: str = Field(default=DEFAULT_QUALITY)
+    speed_mode: str = Field(default="normal")
+    bass_level: float = Field(default=100.0, ge=0.0, le=150.0)
+    distortion_level: float = Field(default=70.0, ge=0.0, le=150.0)
+    reverb_level: float = Field(default=45.0, ge=0.0, le=100.0)
+    beat_level: float = Field(default=90.0, ge=0.0, le=150.0)
+    fx_level: float = Field(default=80.0, ge=0.0, le=150.0)
 
 
 @app.get("/api/config")
@@ -113,6 +121,8 @@ def api_config():
         "max_variations": MAX_VARIATIONS,
         "default_quality": DEFAULT_QUALITY,
         "quality_profiles": list(QUALITY_PROFILES.values()),
+        "speed_modes": list(SPEED_MODES.values()),
+        "default_controls": DEFAULT_CONTROLS,
         "presets": list_presets(),
         "system": get_system_status(),
     }
@@ -139,68 +149,116 @@ def api_generate_original(req: OriginalGenerateRequest):
     quality_id = _validate_quality(req.quality_id)
     variations = _validate_variations(req.variations)
     preset = get_preset(req.preset_id)
+    controls = {
+        "speed_mode": req.speed_mode if req.speed_mode in SPEED_MODES else "normal",
+        "bass_level": req.bass_level,
+        "distortion_level": req.distortion_level,
+        "reverb_level": req.reverb_level,
+        "beat_level": req.beat_level,
+        "fx_level": req.fx_level,
+    }
     job = job_manager.submit_original_job(
         preset_id=preset["id"],
         auto_direction=req.auto_direction,
         duration_seconds=duration_s,
         variations=variations,
         quality_id=quality_id,
+        controls=controls,
     )
     return {"job": job}
 
 
 @app.post("/api/generate/remix")
 async def api_generate_remix(
-    file: UploadFile = File(...),
-    preset_id: str = Form("original_signature"),
+    file: Optional[UploadFile] = File(default=None),
+    files: Optional[List[UploadFile]] = File(default=None),
+    preset_id: str = Form("phonk_mashup_og"),
     duration_seconds: int = Form(DEFAULT_DURATION_SECONDS),
     variations: int = Form(DEFAULT_VARIATIONS),
     quality_id: str = Form(DEFAULT_QUALITY),
+    speed_mode: str = Form("auto"),
+    bass_level: float = Form(100.0),
+    distortion_level: float = Form(70.0),
+    reverb_level: float = Form(45.0),
+    beat_level: float = Form(90.0),
+    fx_level: float = Form(80.0),
 ):
     duration_s = _validate_duration(duration_seconds)
     q_id = _validate_quality(quality_id)
     n_var = _validate_variations(variations)
     preset = get_preset(preset_id)
 
-    orig_name = Path(file.filename or "upload.wav").name
-    ext = Path(orig_name).suffix.lower()
-    if ext not in ALLOWED_AUDIO_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file format '{ext}'. Supported: {', '.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}",
-        )
+    uploads: List[UploadFile] = []
+    if files:
+        uploads.extend([f for f in files if f and f.filename])
+    elif file and file.filename:
+        uploads.append(file)
+    if not uploads:
+        raise HTTPException(status_code=400, detail="Please upload at least one audio file.")
+    if len(uploads) > 6:
+        raise HTTPException(status_code=400, detail="Maximum 6 song parts can be mashed up at once.")
 
-    save_path = UPLOADS_DIR / f"up_{uuid.uuid4().hex[:12]}{ext}"
-    total_bytes = 0
-    try:
-        with save_path.open("wb") as out_f:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if total_bytes > MAX_UPLOAD_BYTES:
-                    out_f.close()
-                    save_path.unlink(missing_ok=True)
-                    raise HTTPException(status_code=413, detail="Uploaded file exceeds 200 MB limit.")
-                out_f.write(chunk)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        save_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Failed to save upload: {exc}")
+    saved_paths: List[Path] = []
+    names: List[str] = []
+    for up in uploads:
+        orig_name = Path(up.filename or "upload.wav").name
+        ext = Path(orig_name).suffix.lower()
+        if ext not in ALLOWED_AUDIO_EXTENSIONS:
+            for p in saved_paths:
+                p.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported file format '{ext}'. Supported: {', '.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}",
+            )
+        save_path = UPLOADS_DIR / f"up_{uuid.uuid4().hex[:12]}{ext}"
+        total_bytes = 0
+        try:
+            with save_path.open("wb") as out_f:
+                while True:
+                    chunk = await up.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > MAX_UPLOAD_BYTES:
+                        out_f.close()
+                        save_path.unlink(missing_ok=True)
+                        for p in saved_paths:
+                            p.unlink(missing_ok=True)
+                        raise HTTPException(status_code=413, detail="Uploaded file exceeds 200 MB limit.")
+                    out_f.write(chunk)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            save_path.unlink(missing_ok=True)
+            for p in saved_paths:
+                p.unlink(missing_ok=True)
+            raise HTTPException(status_code=500, detail=f"Failed to save upload: {exc}")
 
-    if total_bytes < 512:
-        save_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail="Uploaded audio file appears to be empty.")
+        if total_bytes < 512:
+            save_path.unlink(missing_ok=True)
+            for p in saved_paths:
+                p.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail=f"Uploaded audio file '{orig_name}' appears to be empty.")
+        saved_paths.append(save_path)
+        names.append(orig_name)
 
+    combined_name = names[0] if len(names) == 1 else f"{names[0]} + {len(names) - 1} more"
+    controls = {
+        "speed_mode": speed_mode if (speed_mode == "auto" or speed_mode in SPEED_MODES) else "auto",
+        "bass_level": max(0.0, min(150.0, float(bass_level))),
+        "distortion_level": max(0.0, min(150.0, float(distortion_level))),
+        "reverb_level": max(0.0, min(100.0, float(reverb_level))),
+        "beat_level": max(0.0, min(150.0, float(beat_level))),
+        "fx_level": max(0.0, min(150.0, float(fx_level))),
+    }
     job = job_manager.submit_remix_job(
-        upload_path=save_path,
-        source_name=orig_name,
+        upload_paths=saved_paths,
+        source_name=combined_name,
         preset_id=preset["id"],
         duration_seconds=duration_s,
         variations=n_var,
         quality_id=q_id,
+        controls=controls,
     )
     return {"job": job}
 

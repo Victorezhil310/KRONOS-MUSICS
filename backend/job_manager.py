@@ -77,6 +77,7 @@ class JobManager:
         duration_seconds: int,
         variations: int,
         quality_id: str,
+        controls: Optional[dict] = None,
     ) -> dict:
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         now = time.time()
@@ -94,6 +95,7 @@ class JobManager:
                 "duration_seconds": int(duration_seconds),
                 "variations": int(variations),
                 "quality_id": quality_id,
+                "controls": controls or {},
             },
             "track_ids": [],
             "logs": [f"[{time.strftime('%H:%M:%S')}] Original Music job queued ({variations} variation(s), {duration_seconds}s, {quality_id})."],
@@ -110,12 +112,13 @@ class JobManager:
     def submit_remix_job(
         self,
         *,
-        upload_path: Path,
+        upload_paths: List[Path],
         source_name: str,
         preset_id: str,
         duration_seconds: int,
         variations: int,
         quality_id: str,
+        controls: Optional[dict] = None,
     ) -> dict:
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         now = time.time()
@@ -133,9 +136,10 @@ class JobManager:
                 "duration_seconds": int(duration_seconds),
                 "variations": int(variations),
                 "quality_id": quality_id,
+                "controls": controls or {},
             },
             "track_ids": [],
-            "logs": [f"[{time.strftime('%H:%M:%S')}] Remix job queued for '{source_name}' ({variations} version(s), {duration_seconds}s, {quality_id})."],
+            "logs": [f"[{time.strftime('%H:%M:%S')}] Remix job queued for '{source_name}' ({len(upload_paths)} part(s), {variations} version(s), {duration_seconds}s, {quality_id})."],
             "created_at": now,
             "updated_at": now,
         }
@@ -143,7 +147,7 @@ class JobManager:
             self._live_jobs[job_id] = job
             store.save_job(job)
 
-        self._pool.submit(self._run_remix_job, job_id, upload_path)
+        self._pool.submit(self._run_remix_job, job_id, upload_paths)
         return dict(job)
 
     def _run_original_job(self, job_id: str) -> None:
@@ -203,6 +207,7 @@ class JobManager:
                     duration_seconds=duration_s,
                     variation_index=idx,
                     prefer_ai_model=True,
+                    controls=params.get("controls"),
                     progress_cb=_cb,
                 )
 
@@ -299,8 +304,9 @@ class JobManager:
                 log=f"ERROR: {type(exc).__name__}: {exc}",
             )
 
-    def _run_remix_job(self, job_id: str, upload_path: Path) -> None:
+    def _run_remix_job(self, job_id: str, upload_paths: List[Path]) -> None:
         try:
+            from backend.arrangement import crossfade_concat
             job = self.get_job(job_id)
             params = job["params"]
             source_name = params["source_name"]
@@ -315,11 +321,24 @@ class JobManager:
                 status="running",
                 progress=4.0,
                 stage="Decoding Upload",
-                message=f"Decoding '{source_name}' with FFmpeg...",
+                message=f"Decoding {len(upload_paths)} uploaded part(s) with FFmpeg...",
                 log=f"Decoding uploaded audio: {source_name}",
             )
 
-            decoded_audio, sr, source_report = decode_uploaded_audio(upload_path)
+            parts = []
+            sr = 48000
+            source_report = None
+            for p_idx, up_path in enumerate(upload_paths):
+                dec, dsr, srep = decode_uploaded_audio(up_path)
+                parts.append(dec)
+                sr = dsr
+                if source_report is None:
+                    source_report = srep
+
+            if len(parts) == 1:
+                decoded_audio = parts[0]
+            else:
+                decoded_audio = crossfade_concat(parts, fade_samples=int(2.2 * sr))
 
             self._update(
                 job_id,
@@ -370,6 +389,7 @@ class JobManager:
                     duration_seconds=duration_s,
                     variation_index=idx,
                     source_name=source_name,
+                    controls=params.get("controls"),
                     progress_cb=_cb,
                 )
 
@@ -466,11 +486,12 @@ class JobManager:
                 log=f"ERROR: {type(exc).__name__}: {exc}",
             )
         finally:
-            try:
-                if upload_path.exists():
-                    upload_path.unlink()
-            except Exception:
-                pass
+            for up_path in upload_paths:
+                try:
+                    if up_path.exists():
+                        up_path.unlink()
+                except Exception:
+                    pass
 
 
 job_manager = JobManager(max_workers=1)

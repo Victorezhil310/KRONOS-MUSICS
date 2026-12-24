@@ -25,7 +25,7 @@ import soundfile as sf
 from scipy import signal
 
 from backend.arrangement import mix_at, plan_sections
-from backend.config import TEMP_DIR
+from backend.config import DEFAULT_CONTROLS, SPEED_MODES, TEMP_DIR
 from backend.quality_engine import ensure_stereo_float32, inspect_source_quality, resample_audio
 from backend.sound_library import load_sample
 from backend.system_check import find_ffmpeg
@@ -535,25 +535,50 @@ def generate_remix_track(
     duration_seconds: int,
     variation_index: int = 0,
     source_name: str = "",
+    controls: Optional[dict] = None,
     progress_cb: Optional[Callable[[float, str, str], None]] = None,
 ) -> dict:
     """Create a continuous, hard-hitting remix of the SAME uploaded song in a distinct style."""
+    ctrl = {**DEFAULT_CONTROLS, **(controls or {})}
+    speed_key = str(ctrl.get("speed_mode", "auto"))
+    user_speed = SPEED_MODES.get(speed_key) if speed_key in SPEED_MODES else None
+    bass_mult = float(np.clip(float(ctrl.get("bass_level", 100)) / 100.0, 0.0, 1.6))
+    dist_mult = float(np.clip(float(ctrl.get("distortion_level", 70)) / 70.0, 0.0, 2.2))
+    rev_mult = float(np.clip(float(ctrl.get("reverb_level", 45)) / 45.0, 0.0, 2.2))
+    beat_mult = float(np.clip(float(ctrl.get("beat_level", 90)) / 90.0, 0.0, 1.7))
+    fx_mult = float(np.clip(float(ctrl.get("fx_level", 80)) / 80.0, 0.0, 1.9))
+
     var_prof = REMIX_VARIATIONS[variation_index % len(REMIX_VARIATIONS)]
     dsp = preset["dsp"]
 
-    # Blend the selected preset character with the variation's distinct style
+    # Blend the selected preset character with the variation's distinct style + user sliders
     blended = dict(var_prof)
     if variation_index == 0 and preset["id"] != "ultra_slow_montage":
         blended["pitch_st"] = float(np.clip(dsp["pitch_shift_semitones"], -5.5, 0.5))
         blended["bass_shelf_db"] = max(var_prof["bass_shelf_db"], float(dsp["low_shelf_db"]) + 2.5)
         blended["dist_drive_db"] = max(var_prof["dist_drive_db"], float(dsp["distortion_db"]) + 2.5)
 
+    # Apply explicit user speed choice when selected (or subtle offset across variations)
+    if user_speed is not None and speed_key != "auto":
+        var_offset = (variation_index % 3 - 1) * 0.35 if variation_index > 0 else 0.0
+        blended["pitch_st"] = float(np.clip(float(user_speed["pitch_st"]) + var_offset, -7.5, 3.0))
+        speed_label = user_speed["label"]
+    else:
+        speed_label = blended["label"]
+
+    blended["bass_shelf_db"] = float(blended["bass_shelf_db"]) * bass_mult
+    blended["sub_enhance"] = float(blended["sub_enhance"]) * bass_mult
+    blended["dist_drive_db"] = float(blended["dist_drive_db"]) * dist_mult
+    blended["sat_drive"] = float(blended["sat_drive"]) * (0.45 + 0.55 * dist_mult)
+    blended["reverb_wet"] = float(np.clip(float(blended["reverb_wet"]) * rev_mult, 0.0, 0.65))
+    blended["drum_reinforce"] = float(blended["drum_reinforce"]) * beat_mult * (0.5 + 0.5 * fx_mult)
+
     pitch_st = float(blended["pitch_st"])
-    tempo_ratio = float(np.clip(2.0 ** (pitch_st / 12.0), 0.65, 1.05))
-    eff_bpm = float(np.clip(analysis["bpm"] * tempo_ratio, 58.0, 165.0))
+    tempo_ratio = float(np.clip(2.0 ** (pitch_st / 12.0), 0.62, 1.22))
+    eff_bpm = float(np.clip(analysis["bpm"] * tempo_ratio, 52.0, 175.0))
 
     if progress_cb:
-        progress_cb(0.16, "Tape Pitch & Slow", f"{blended['label']} ({pitch_st:+.1f} st, {tempo_ratio:.2f}x speed)...")
+        progress_cb(0.16, "Tape Pitch & Slow", f"{blended['label']} · {speed_label} ({pitch_st:+.1f} st, {tempo_ratio:.2f}x)...")
 
     transformed = _tape_slow_and_pitch(decoded_audio, sr, pitch_st)
     target_samples = int(round(duration_seconds * sr))

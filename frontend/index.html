@@ -98,22 +98,22 @@
         </div>
       </div>
 
-      <!-- Panel A: Upload & Remix -->
+      <!-- Panel A: Upload & Remix (supports 1 continuous song OR up to 6 mashup parts) -->
       <div role="tabpanel" id="panel-remix" aria-labelledby="tab-remix" class="tab-panel" hidden>
-        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload audio file for remixing">
-          <input type="file" id="audioFileInput" accept=".wav,.mp3,.mpeg,.mpg,.mpga,.mp2,.flac,.ogg,.m4a,.aac,.opus,.webm,.wma,.mp4,.mov,.mkv,.3gp,.avi,.aiff,.aif,.amr" hidden />
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload one or more audio parts for remix or mashup">
+          <input type="file" id="audioFileInput" multiple accept=".wav,.mp3,.mpeg,.mpg,.mpga,.mp2,.flac,.ogg,.m4a,.aac,.opus,.webm,.wma,.mp4,.mov,.mkv,.3gp,.avi,.aiff,.aif,.amr" hidden />
           <div class="dropzone-icon" aria-hidden="true">↑</div>
           <div id="dropzoneContent">
-            <strong>Drop your song here or click to browse</strong>
-            <p>Keeps the exact same song playing continuously — creates distinct heavy-bass, distorted &amp; super-slowed styles (1–6 cuts) · MP3, MPEG, WAV, M4A, MP4, FLAC, OGG</p>
+            <strong>Drop your song(s) here or click to add parts (up to 6)</strong>
+            <p>1 song = continuous heavy-bass remix · 2–6 songs = seamless Phonk Song Mashup · MP3, MPEG, WAV, M4A, MP4, FLAC, OGG</p>
           </div>
         </div>
-        <div id="selectedFileBar" class="selected-file-bar" hidden>
-          <div>
-            <strong id="selectedFileName"></strong>
-            <span id="selectedFileMeta"></span>
+        <div id="uploadPartsWrap" class="parts-list-wrap" hidden>
+          <div class="parts-head">
+            <strong id="partsSummary">0 parts selected</strong>
+            <button type="button" id="clearFileBtn" class="btn-ghost-sm">Clear All</button>
           </div>
-          <button type="button" id="clearFileBtn" class="btn-ghost-sm">Remove</button>
+          <div id="uploadPartsList" class="parts-list"></div>
         </div>
       </div>
 
@@ -159,11 +159,65 @@
         </div>
       </div>
 
-      <!-- 12 Advanced Montage Sound Design Presets -->
+      <!-- Adjustable Speed & Mix Controls -->
+      <section class="mix-controls-card" aria-label="Adjustable speed and audio controls">
+        <div class="mix-head">
+          <div>
+            <h2>Speed &amp; Custom Audio Controls</h2>
+            <span class="section-meta">Tune tempo, bass weight, distortion grit, reverb depth, real beats &amp; phonk FX.</span>
+          </div>
+          <button type="button" id="resetControlsBtn" class="btn-ghost-sm">Reset Controls</button>
+        </div>
+
+        <div class="speed-row-wrap">
+          <span class="control-sublabel">Speed Mode</span>
+          <div class="speed-chips" id="speedChips" role="radiogroup" aria-label="Playback and render speed mode"></div>
+        </div>
+
+        <div class="mix-sliders-grid">
+          <div class="mini-slider">
+            <div class="control-head">
+              <label for="bassSlider">Bass Boost</label>
+              <span id="bassVal" class="mono-value">100%</span>
+            </div>
+            <input type="range" id="bassSlider" min="0" max="150" step="5" value="100" />
+          </div>
+          <div class="mini-slider">
+            <div class="control-head">
+              <label for="distSlider">Distortion / Grit</label>
+              <span id="distVal" class="mono-value">70%</span>
+            </div>
+            <input type="range" id="distSlider" min="0" max="150" step="5" value="70" />
+          </div>
+          <div class="mini-slider">
+            <div class="control-head">
+              <label for="reverbSlider">Reverb / Space</label>
+              <span id="reverbVal" class="mono-value">45%</span>
+            </div>
+            <input type="range" id="reverbSlider" min="0" max="100" step="5" value="45" />
+          </div>
+          <div class="mini-slider">
+            <div class="control-head">
+              <label for="beatSlider">Real Beat Punch</label>
+              <span id="beatVal" class="mono-value">90%</span>
+            </div>
+            <input type="range" id="beatSlider" min="0" max="150" step="5" value="90" />
+          </div>
+          <div class="mini-slider">
+            <div class="control-head">
+              <label for="fxSlider">Cowbell &amp; Reality FX</label>
+              <span id="fxVal" class="mono-value">80%</span>
+            </div>
+            <input type="range" id="fxSlider" min="0" max="150" step="5" value="80" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 16 Advanced Montage & Phonk Mashup Presets -->
       <div class="presets-section">
         <div class="section-head">
-          <h2>Advanced Montage Sound Design</h2>
-          <span class="section-meta" id="activePresetLabel">Selected: Original Signature Sound</span>
+          <h2>Phonk Mixes &amp; Montage Sound Design</h2>
+          <span class="section-meta" id="activePresetLabel">Selected: Phonk Mashup OG</span>
         </div>
         <div class="presets-grid" id="presetsGrid" role="radiogroup" aria-label="Sound design presets"></div>
       </div>
