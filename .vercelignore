@@ -1,0 +1,12 @@
+backend/
+data/
+sound_library/
+__pycache__/
+.git/
+*.db
+*.py
+*.bat
+Dockerfile
+render.yaml
+requirements.txt
+README.md
