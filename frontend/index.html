@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>KRONOS SOUND — Signature Montage Music &amp; Caption Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+            <rect x="3" y="12" width="4" height="8" rx="2" fill="currentColor"/>
+            <rect x="10" y="6" width="4" height="20" rx="2" fill="currentColor"/>
+            <rect x="17" y="10" width="4" height="12" rx="2" fill="currentColor"/>
+            <rect x="24" y="4" width="4" height="24" rx="2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">KRONOS <span class="accent-text">SOUND</span></span>
+          <span class="brand-sub">Signature Montage Studio · Original Audio &amp; Captions</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="statusBtn" class="pill-btn" aria-haspopup="dialog">
+          <span id="statusDot" class="status-dot warn" aria-hidden="true"></span>
+          <span id="statusLabel">Checking Engines…</span>
+        </button>
+        <button type="button" id="soundLibBtn" class="pill-btn secondary" aria-haspopup="dialog">
+          Sound Library
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Honest Engine Notice Banner -->
+    <section id="engineBanner" class="engine-banner" aria-live="polite" hidden>
+      <div class="engine-banner-icon" aria-hidden="true">ℹ</div>
+      <div class="engine-banner-text">
+        <strong id="engineBannerTitle">Engine Status</strong>
+        <p id="engineBannerBody"></p>
+      </div>
+      <button type="button" id="engineBannerDetails" class="btn-ghost-sm">Inspect Status</button>
+    </section>
+
+    <!-- Studio Hero + Creation Workbench -->
+    <section class="studio-card" aria-label="Music Creation Workbench">
+      <div class="studio-header">
+        <div>
+          <h1 class="studio-title">Create Full-Length Montage Music</h1>
+          <p class="studio-subtitle">
+            Generate original 1–5 minute compositions or remix your own audio with 8-section arrangement,
+            studio mastering, and ready-to-post English caption packs.
+          </p>
+        </div>
+        <div class="duration-guarantee">
+          <span class="guarantee-badge">60s – 300s STRICT</span>
+          <span class="guarantee-sub">No short previews · Verified before download</span>
+        </div>
+      </div>
+
+      <!-- Accessible Mode Tabs -->
+      <div class="tabs-bar" role="tablist" aria-label="Music creation mode">
+        <button type="button" role="tab" id="tab-original" class="mode-tab" aria-selected="true" tabindex="0" data-mode="original">
+          <span class="tab-badge">MODE B</span>
+          <span class="tab-title">Create Original Music</span>
+          <span class="tab-desc">Zero uploads or prompts — click &amp; generate</span>
+        </button>
+        <button type="button" role="tab" id="tab-remix" class="mode-tab" aria-selected="false" tabindex="-1" data-mode="remix">
+          <span class="tab-badge">MODE A</span>
+          <span class="tab-title">Upload &amp; Remix</span>
+          <span class="tab-desc">Transform any song into montage versions</span>
+        </button>
+      </div>
+
+      <!-- Panel B: Original Music -->
+      <div role="tabpanel" id="panel-original" aria-labelledby="tab-original" class="tab-panel">
+        <div class="mode-info-strip">
+          <div>
+            <strong>Instant Signature Creation</strong>
+            <span id="originalEngineNote">Auto-picks creative direction and composes Intro → Main Rhythm → Build-Up → Powerful Drop → Variation → Breakdown → Final Drop → Outro.</span>
+          </div>
+          <label class="toggle-chip" for="autoDirectionToggle">
+            <input type="checkbox" id="autoDirectionToggle" checked />
+            <span>Auto Creative Direction</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Panel A: Upload & Remix -->
+      <div role="tabpanel" id="panel-remix" aria-labelledby="tab-remix" class="tab-panel" hidden>
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload audio file for remixing">
+          <input type="file" id="audioFileInput" accept=".wav,.mp3,.mpeg,.mpg,.mpga,.mp2,.flac,.ogg,.m4a,.aac,.opus,.webm,.wma,.mp4,.mov,.mkv,.3gp,.avi,.aiff,.aif,.amr" hidden />
+          <div class="dropzone-icon" aria-hidden="true">↑</div>
+          <div id="dropzoneContent">
+            <strong>Drop your song here or click to browse</strong>
+            <p>Keeps the exact same song playing continuously — creates distinct heavy-bass, distorted &amp; super-slowed styles (1–6 cuts) · MP3, MPEG, WAV, M4A, MP4, FLAC, OGG</p>
+          </div>
+        </div>
+        <div id="selectedFileBar" class="selected-file-bar" hidden>
+          <div>
+            <strong id="selectedFileName"></strong>
+            <span id="selectedFileMeta"></span>
+          </div>
+          <button type="button" id="clearFileBtn" class="btn-ghost-sm">Remove</button>
+        </div>
+      </div>
+
+      <!-- Shared Controls: Duration + Variations + Quality -->
+      <div class="controls-grid">
+        <!-- Strict Duration Slider -->
+        <div class="control-block control-duration">
+          <div class="control-head">
+            <label for="durationSlider">Track Duration (Strict Full Length)</label>
+            <span id="durationDisplay" class="mono-value">2:00 · 120s</span>
+          </div>
+          <input
+            type="range"
+            id="durationSlider"
+            min="60"
+            max="300"
+            step="30"
+            value="120"
+            aria-valuetext="2 minutes (120 seconds)"
+          />
+          <div class="duration-chips" id="durationChips" role="group" aria-label="Preset durations"></div>
+        </div>
+
+        <!-- Variations + Quality -->
+        <div class="control-block">
+          <div class="control-head">
+            <label for="variationsSelect">Variations to Generate</label>
+            <span class="mono-muted">Unique cuts</span>
+          </div>
+          <div class="var-row" id="variationButtons" role="group" aria-label="Number of variations">
+            <button type="button" class="chip-btn" data-var="1">1</button>
+            <button type="button" class="chip-btn" data-var="2">2</button>
+            <button type="button" class="chip-btn active" data-var="3">3</button>
+            <button type="button" class="chip-btn" data-var="4">4</button>
+            <button type="button" class="chip-btn" data-var="5">5</button>
+            <button type="button" class="chip-btn" data-var="6">6</button>
+          </div>
+
+          <div class="control-head mt-md">
+            <span>Audio Mastering Quality</span>
+          </div>
+          <div class="quality-group" id="qualityGroup" role="radiogroup" aria-label="Audio quality profile"></div>
+        </div>
+      </div>
+
+      <!-- 12 Advanced Montage Sound Design Presets -->
+      <div class="presets-section">
+        <div class="section-head">
+          <h2>Advanced Montage Sound Design</h2>
+          <span class="section-meta" id="activePresetLabel">Selected: Original Signature Sound</span>
+        </div>
+        <div class="presets-grid" id="presetsGrid" role="radiogroup" aria-label="Sound design presets"></div>
+      </div>
+
+      <!-- Arrangement Preview Bar -->
+      <div class="arrangement-bar" aria-label="8-section musical arrangement blueprint">
+        <div class="arr-label">Arrangement Structure</div>
+        <div class="arr-steps">
+          <span style="--flex:0.08">Intro</span>
+          <span style="--flex:0.14">Main</span>
+          <span style="--flex:0.10">Build-Up</span>
+          <span class="hot" style="--flex:0.18">Drop</span>
+          <span style="--flex:0.14">Variation</span>
+          <span style="--flex:0.10">Break</span>
+          <span class="hot" style="--flex:0.18">Final Drop</span>
+          <span style="--flex:0.08">Outro</span>
+        </div>
+      </div>
+
+      <!-- Primary Generate CTA -->
+      <div class="cta-row">
+        <button type="button" id="generateBtn" class="generate-btn">
+          <span class="gen-icon" aria-hidden="true">✦</span>
+          <span id="generateBtnText">GENERATE ORIGINAL MUSIC</span>
+        </button>
+        <p class="cta-hint" id="ctaHint">
+          Creates 3 full-length 2:00 tracks with 24-bit WAV, 320 kbps MP3 &amp; complete English caption packs.
+        </p>
+      </div>
+    </section>
+
+    <!-- Active Background Job Progress -->
+    <section id="jobPanel" class="job-panel" aria-live="polite" hidden>
+      <div class="job-top">
+        <div>
+          <span class="job-badge" id="jobStatusBadge">RUNNING</span>
+          <strong id="jobStageText">Starting…</strong>
+        </div>
+        <span id="jobPercent" class="mono-value">0%</span>
+      </div>
+      <p id="jobMessage" class="job-message"></p>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="jobProgressBar">
+        <div class="progress-fill" id="jobProgressFill"></div>
+      </div>
+      <details class="job-log-details">
+        <summary>Execution log</summary>
+        <pre id="jobLog"></pre>
+      </details>
+    </section>
+
+    <!-- Automatic Output Library -->
+    <section class="library-section" aria-label="Generated Music Output Library">
+      <div class="library-header">
+        <div>
+          <h2>Output Library <span id="trackCount" class="count-pill">0</span></h2>
+          <p class="section-meta">Play, inspect waveforms, copy ready-made English captions, and download 24-bit WAV or 320 kbps MP3.</p>
+        </div>
+        <div class="library-actions">
+          <div class="filter-group" role="group" aria-label="Filter library">
+            <button type="button" class="filter-btn active" data-filter="all">All</button>
+            <button type="button" class="filter-btn" data-filter="original">Original</button>
+            <button type="button" class="filter-btn" data-filter="remix">Remix</button>
+          </div>
+          <a href="/api/tracks/download-all?fmt=mp3" id="downloadAllMp3" class="btn-secondary" hidden>Download All MP3 (ZIP)</a>
+          <a href="/api/tracks/download-all?fmt=wav" id="downloadAllWav" class="btn-secondary" hidden>Download All WAV (ZIP)</a>
+        </div>
+      </div>
+
+      <div id="libraryEmpty" class="library-empty">
+        <div class="empty-icon" aria-hidden="true">♪</div>
+        <h3>No tracks generated yet</h3>
+        <p>Click <strong>GENERATE ORIGINAL MUSIC</strong> above or switch to <strong>Upload &amp; Remix</strong> to create full-length montage tracks.</p>
+      </div>
+
+      <div id="trackList" class="track-list"></div>
+    </section>
+  </main>
+
+  <!-- Hidden Global Audio Element -->
+  <audio id="globalAudio" preload="metadata"></audio>
+
+  <!-- System Diagnostics & AI Model Status Dialog -->
+  <dialog id="statusDialog" class="studio-dialog" aria-labelledby="statusDialogTitle">
+    <div class="dialog-head">
+      <h2 id="statusDialogTitle">System Engines, Hardware &amp; Model Licensing</h2>
+      <button type="button" class="dialog-close" data-close-dialog="statusDialog" aria-label="Close dialog">×</button>
+    </div>
+    <div id="statusDialogBody" class="dialog-body"></div>
+  </dialog>
+
+  <!-- Reusable Signature Sound Library Dialog -->
+  <dialog id="soundLibDialog" class="studio-dialog" aria-labelledby="soundLibDialogTitle">
+    <div class="dialog-head">
+      <h2 id="soundLibDialogTitle">Signature Sound Library (Royalty-Free)</h2>
+      <button type="button" class="dialog-close" data-close-dialog="soundLibDialog" aria-label="Close dialog">×</button>
+    </div>
+    <div id="soundLibDialogBody" class="dialog-body"></div>
+  </dialog>
+
+  <!-- Accessible Live Region + Toast Container -->
+  <p class="visually-hidden" id="a11yLabel">Notifications</p>
+  <div id="a11yLive" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <div id="toastStack" class="toast-stack" role="region" aria-label="Notifications"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>KRONOS SOUND</strong> · Original Signature Montage Music &amp; Caption Studio</span>
+      <span>100% original compositions · Strict 60–300s duration validation · Honest engine reporting</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

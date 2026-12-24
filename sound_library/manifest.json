@@ -1,0 +1,230 @@
+{
+  "library_name": "KRONOS SIGNATURE Sound Library",
+  "version": "1.0.0",
+  "license": "100% Original In-House Synthesized Assets \u2014 Royalty-Free, No Third-Party Samples",
+  "sample_rate": 48000,
+  "bit_depth": 24,
+  "total_assets": 20,
+  "assets": [
+    {
+      "id": "kick_kronos_sub",
+      "category": "kick",
+      "label": "Kronos Sub Kick",
+      "file": "kick_kronos_sub.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.48,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "kick_aggressive",
+      "category": "kick",
+      "label": "Aggressive Punch Kick",
+      "file": "kick_aggressive.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.36,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "kick_baile",
+      "category": "kick",
+      "label": "Syncopated Baile Kick",
+      "file": "kick_baile.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.3,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "kick_deep_slow",
+      "category": "kick",
+      "label": "Colossal Slow Kick",
+      "file": "kick_deep_slow.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.62,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "snare_dark",
+      "category": "snare",
+      "label": "Dark Phonk Snare",
+      "file": "snare_dark.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.28,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "snare_razor",
+      "category": "snare",
+      "label": "Razor Montage Snare",
+      "file": "snare_razor.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.22,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "clap_warehouse",
+      "category": "clap",
+      "label": "Warehouse Layer Clap",
+      "file": "clap_warehouse.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.32,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "hat_closed_tight",
+      "category": "hat",
+      "label": "Tight Metallic Hat",
+      "file": "hat_closed_tight.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.085,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "hat_open_sizzle",
+      "category": "hat",
+      "label": "Open Sizzle Hat",
+      "file": "hat_open_sizzle.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.38,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "perc_baile_rim",
+      "category": "perc",
+      "label": "Baile Wood Rim",
+      "file": "perc_baile_rim.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.16,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "perc_baile_tambo",
+      "category": "perc",
+      "label": "Baile Low Tambo",
+      "file": "perc_baile_tambo.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.24,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "cowbell_c5",
+      "category": "cowbell",
+      "label": "Kronos FM Bell C5",
+      "file": "cowbell_c5.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.34,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "cowbell_d5_dark",
+      "category": "cowbell",
+      "label": "Dark FM Bell D5",
+      "file": "cowbell_d5_dark.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.38,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "cowbell_f5_bright",
+      "category": "cowbell",
+      "label": "Razor FM Bell F5",
+      "file": "cowbell_f5_bright.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 0.32,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "brass_stab_c2",
+      "category": "brass",
+      "label": "Cinematic Sub-Brass C2",
+      "file": "brass_stab_c2.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 1.45,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "brass_stab_d2",
+      "category": "brass",
+      "label": "Cinematic Sub-Brass D2",
+      "file": "brass_stab_d2.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 1.45,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "sub_boom_impact",
+      "category": "fx",
+      "label": "Seismic Sub Boom",
+      "file": "sub_boom_impact.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 2.6,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "cinematic_impact",
+      "category": "fx",
+      "label": "Trailer War Impact",
+      "file": "cinematic_impact.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 2.4,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "tension_riser_4s",
+      "category": "fx",
+      "label": "Tension Riser Sweep",
+      "file": "tension_riser_4s.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 4.0,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    },
+    {
+      "id": "dark_tape_bed",
+      "category": "texture",
+      "label": "Dark Tape Air Bed",
+      "file": "dark_tape_bed.wav",
+      "sample_rate": 48000,
+      "bit_depth": 24,
+      "duration_seconds": 6.0,
+      "license": "Original Platform Asset \u2014 Royalty-Free (Synthesized In-House)",
+      "origin": "procedural_synthesis"
+    }
+  ]
+}
